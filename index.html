@@ -172,7 +172,7 @@
           </div>
           <button id="btn-gerar-pdf-gabaritos" onclick="gerarPdfGabaritosAlunos()" class="w-full bg-emerald-700 text-white p-2.5 rounded-lg text-sm font-semibold hover:bg-emerald-800 transition">Baixar PDF de Gabaritos por Aluno (Pronto para Impressão)</button>
           <div id="status-geracao-pdf" class="text-xs text-center font-medium text-blue-900 hidden"></div>
-          <p class="text-[11px] text-gray-500 text-center">Cada folha sai com cabeçalho da Escola Estadual São Tomaz de Aquino, nome do aluno, turma, QR code exclusivo e espaçamento de 2 cm abaixo do QR code.</p>
+          <p class="text-[11px] text-gray-500 text-center">Cada folha sai com cabeçalho da Escola Estadual São Tomaz de Aquino, nome do aluno, turma, QR code exclusivo, marcas de alinhamento nos cantos e espaçamento de 2 cm abaixo do QR code.</p>
         </div>
         <!-- Container oculto temporário para gerar QR codes -->
         <div id="qr-temp-render" style="position:fixed; left:-9999px; top:-9999px; width:120px; height:120px;"></div>
@@ -710,6 +710,45 @@
       return prova;
     }
 
+    function desenharMarcasAlinhamentoPdf(doc, startY, qts, colunas, opcoes) {
+      const espacoColuna = colunas === 2 ? 95 : 180;
+      const ultimaColunaX = colunas === 2 ? 14 + espacoColuna : 14;
+      const larguraOpcoes = opcoes * 16;
+      const xEsq = 10;
+      const xDir = Math.min(198, ultimaColunaX + 10 + larguraOpcoes);
+
+      let yAtual = startY;
+      let colAtual = 0;
+      let maxY = startY;
+
+      for (let i = 1; i <= qts; i++) {
+        if (yAtual > 255) {
+          yAtual = startY;
+          colAtual++;
+        }
+        if (colAtual === 0) {
+          maxY = Math.max(maxY, yAtual);
+        }
+        yAtual += 7.5;
+      }
+
+      const yTop = startY - 5;
+      const yBot = maxY + 3;
+      const cantos = [
+        [xEsq, yTop],
+        [xDir, yTop],
+        [xEsq, yBot],
+        [xDir, yBot]
+      ];
+
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.5);
+      cantos.forEach(([cx, cy]) => {
+        doc.line(cx - 2.5, cy, cx + 2.5, cy);
+        doc.line(cx, cy - 2.5, cx, cy + 2.5);
+      });
+    }
+
     window.gerarPdfGabaritosAlunos = async function() {
       const idProva = document.getElementById('select-prova-gabaritos').value;
       const statusEl = document.getElementById('status-geracao-pdf');
@@ -787,6 +826,8 @@
           let startY = 60;
           let colX = 14;
           const espacoColuna = colunas === 2 ? 95 : 180;
+
+          desenharMarcasAlinhamentoPdf(doc, startY, qts, colunas, opcoes);
 
           doc.setFontSize(9);
           for(let i = 1; i <= qts; i++) {
@@ -1062,7 +1103,6 @@
       }
     }
 
-    // Mapeia o índice da questão (1..qts) para a posição exata no PDF impresso (1 ou 2 colunas, preenchendo linhas até maxY antes de avançar coluna)
     function calcularPosicaoQuestaoNoPdf(numeroQuestao, layout) {
       const qts = layout.qts;
       const colunas = layout.colunas;
@@ -1100,6 +1140,108 @@
       };
     }
 
+    function detectarLimitesGradeNaImagem(ctx, w, h) {
+      const amostrasPapel = [];
+      for (let sy = 2; sy <= 8; sy += 2) {
+        for (let sx = 2; sx <= 8; sx += 2) {
+          const px = Math.min(w - 1, Math.floor((w * sx) / 10));
+          const py = Math.min(h - 1, Math.floor((h * sy) / 10));
+          const d = ctx.getImageData(px, py, 1, 1).data;
+          amostrasPapel.push(0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2]);
+        }
+      }
+      amostrasPapel.sort((a, b) => a - b);
+      const lumFundo = amostrasPapel[Math.floor(amostrasPapel.length * 0.75)] || 230;
+      const limiarEscuro = Math.min(180, lumFundo - 55);
+
+      const passosX = 48;
+      const passosY = 48;
+      const perfilX = new Array(passosX).fill(0);
+      const perfilY = new Array(passosY).fill(0);
+
+      const yBuscaIni = Math.floor(h * 0.18);
+      const yBuscaFim = Math.floor(h * 0.90);
+      const xBuscaIni = Math.floor(w * 0.06);
+      const xBuscaFim = Math.floor(w * 0.94);
+
+      const passoPx = Math.max(2, Math.floor(Math.min(w, h) / 140));
+      const data = ctx.getImageData(0, 0, w, h).data;
+
+      for (let y = yBuscaIni; y < yBuscaFim; y += passoPx) {
+        const idxY = Math.min(passosY - 1, Math.floor(((y - yBuscaIni) / Math.max(1, yBuscaFim - yBuscaIni)) * passosY));
+        for (let x = xBuscaIni; x < xBuscaFim; x += passoPx) {
+          const p = (y * w + x) * 4;
+          const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+          if (lum < limiarEscuro) {
+            const idxX = Math.min(passosX - 1, Math.floor(((x - xBuscaIni) / Math.max(1, xBuscaFim - xBuscaIni)) * passosX));
+            perfilX[idxX]++;
+            perfilY[idxY]++;
+          }
+        }
+      }
+
+      const maxX = Math.max(1, ...perfilX);
+      const maxY = Math.max(1, ...perfilY);
+      const corteX = maxX * 0.18;
+      const corteY = maxY * 0.18;
+
+      let primeiroX = perfilX.findIndex(v => v >= corteX);
+      let ultimoX = -1;
+      for (let i = perfilX.length - 1; i >= 0; i--) {
+        if (perfilX[i] >= corteX) { ultimoX = i; break; }
+      }
+
+      let primeiroY = perfilY.findIndex(v => v >= corteY);
+      let ultimoY = -1;
+      for (let i = perfilY.length - 1; i >= 0; i--) {
+        if (perfilY[i] >= corteY) { ultimoY = i; break; }
+      }
+
+      const x0 = primeiroX >= 0
+        ? xBuscaIni + Math.floor((primeiroX / passosX) * (xBuscaFim - xBuscaIni))
+        : Math.floor(w * 0.10);
+      const x1 = ultimoX >= 0
+        ? xBuscaIni + Math.ceil(((ultimoX + 1) / passosX) * (xBuscaFim - xBuscaIni))
+        : Math.floor(w * 0.90);
+      const y0 = primeiroY >= 0
+        ? yBuscaIni + Math.floor((primeiroY / passosY) * (yBuscaFim - yBuscaIni))
+        : Math.floor(h * 0.24);
+      const y1 = ultimoY >= 0
+        ? yBuscaIni + Math.ceil(((ultimoY + 1) / passosY) * (yBuscaFim - yBuscaIni))
+        : Math.floor(h * 0.88);
+
+      return {
+        lumFundo,
+        x0: Math.max(0, x0),
+        x1: Math.min(w, Math.max(x0 + 30, x1)),
+        y0: Math.max(0, y0),
+        y1: Math.min(h, Math.max(y0 + 30, y1))
+      };
+    }
+
+    function medirEscurecimentoCelula(ctx, w, h, cx, cy, rx, ry, lumFundo) {
+      const x0 = Math.max(0, Math.floor(cx - rx));
+      const y0 = Math.max(0, Math.floor(cy - ry));
+      const x1 = Math.min(w, Math.ceil(cx + rx));
+      const y1 = Math.min(h, Math.ceil(cy + ry));
+      const rw = x1 - x0;
+      const rh = y1 - y0;
+      if (rw <= 0 || rh <= 0) return 0;
+
+      const data = ctx.getImageData(x0, y0, rw, rh).data;
+      let soma = 0;
+      let cont = 0;
+      const inc = Math.max(1, Math.floor((rw * rh) / 64));
+
+      for (let i = 0; i < rw * rh; i += inc) {
+        const p = i * 4;
+        const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+        soma += Math.max(0, lumFundo - lum);
+        cont++;
+      }
+      return cont > 0 ? soma / cont : 0;
+    }
+
     function lerMarcacoesPeloLeitor(prova) {
       const respostas = {};
       const letras = ['A', 'B', 'C', 'D', 'E'];
@@ -1117,65 +1259,36 @@
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(video, 0, 0, w, h);
 
-        // Estima o brilho do papel claro na região da grade
-        const amostrasPapel = [];
-        for (let sx = 1; sx <= 9; sx++) {
-          const px = Math.min(w - 1, Math.floor((w * sx) / 10));
-          const py = Math.min(h - 1, Math.floor(h * 0.5));
-          const d = ctx.getImageData(px, py, 1, 1).data;
-          amostrasPapel.push(0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2]);
-        }
-        amostrasPapel.sort((a, b) => a - b);
-        const lumFundo = amostrasPapel[Math.floor(amostrasPapel.length * 0.75)] || 230;
-
-        // Área do bloco de questões no enquadramento do leitor (abaixo do cabeçalho/QR e acima da assinatura)
-        const areaX0 = Math.floor(w * 0.08);
-        const areaX1 = Math.floor(w * 0.92);
-        const areaY0 = Math.floor(h * 0.24);
-        const areaY1 = Math.floor(h * 0.88);
-        const areaW = Math.max(24, areaX1 - areaX0);
-        const areaH = Math.max(24, areaY1 - areaY0);
+        const grade = detectarLimitesGradeNaImagem(ctx, w, h);
+        const areaW = Math.max(24, grade.x1 - grade.x0);
+        const areaH = Math.max(24, grade.y1 - grade.y0);
 
         for (let i = 1; i <= qts; i++) {
           const pos = calcularPosicaoQuestaoNoPdf(i, layout);
           const colW = areaW / pos.totalColunas;
-          const optsX0 = areaX0 + pos.colIdx * colW + colW * 0.22;
-          const optsW = colW * 0.74;
-          const cy = areaY0 + ((pos.linhaIdx + 0.5) / pos.linhasColuna) * areaH;
-          const raio = Math.max(2, Math.min(optsW / (opcoes * 4.2), areaH / (pos.linhasColuna * 3.6)));
+          const optsX0 = grade.x0 + pos.colIdx * colW + colW * 0.24;
+          const optsW = colW * 0.72;
+          const cy = grade.y0 + ((pos.linhaIdx + 0.5) / pos.linhasColuna) * areaH;
+          const rx = Math.max(2.5, (optsW / opcoes) * 0.26);
+          const ry = Math.max(2.5, (areaH / pos.linhasColuna) * 0.26);
 
-          let melhorLetra = letras[0];
-          let maiorEscurecimento = -Infinity;
-
+          const scores = [];
           for (let o = 0; o < opcoes; o++) {
             const cx = optsX0 + ((o + 0.5) / opcoes) * optsW;
-            const x0 = Math.max(0, Math.floor(cx - raio));
-            const y0 = Math.max(0, Math.floor(cy - raio));
-            const rw = Math.max(1, Math.min(w - x0, Math.ceil(raio * 2)));
-            const rh = Math.max(1, Math.min(h - y0, Math.ceil(raio * 2)));
-            const data = ctx.getImageData(x0, y0, rw, rh).data;
-
-            let somaEscuro = 0;
-            let cont = 0;
-            for (let p = 0; p < data.length; p += 16) {
-              const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
-              somaEscuro += Math.max(0, lumFundo - lum);
-              cont++;
-            }
-            const mediaEscuro = cont > 0 ? somaEscuro / cont : 0;
-            if (mediaEscuro > maiorEscurecimento) {
-              maiorEscurecimento = mediaEscuro;
-              melhorLetra = letras[o];
-            }
+            const escCentro = medirEscurecimentoCelula(ctx, w, h, cx, cy, rx, ry, grade.lumFundo);
+            const escBorda = medirEscurecimentoCelula(ctx, w, h, cx, cy, rx * 1.55, ry * 1.55, grade.lumFundo);
+            const score = escCentro - escBorda * 0.35;
+            scores.push({ letra: letras[o], score, escCentro });
           }
 
-          respostas[i] = melhorLetra;
+          scores.sort((a, b) => b.score - a.score || b.escCentro - a.escCentro);
+          respostas[i] = (scores[0] && scores[0].letra) || letras[0];
         }
         return respostas;
       }
 
       for (let i = 1; i <= qts; i++) {
-        respostas[i] = letras[Math.floor(Math.random() * opcoes)];
+        respostas[i] = letras[0];
       }
       return respostas;
     }
@@ -1222,7 +1335,10 @@
       let acertos = 0;
       const gabaritoOficial = provaAtualCorrecao.gabarito || {};
       for(let i=1; i<=provaAtualCorrecao.qts; i++) {
-        if(respostasLidasTemp[i] === gabaritoOficial[i]) {
+        const selectEl = document.getElementById(`resp-ajuste-${i}`);
+        const marcada = selectEl ? selectEl.value : respostasLidasTemp[i];
+        respostasLidasTemp[i] = marcada;
+        if(marcada === gabaritoOficial[i]) {
           acertos++;
         }
       }
