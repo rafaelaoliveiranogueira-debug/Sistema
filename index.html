@@ -182,7 +182,7 @@
       <div id="secao-corrigir" class="hidden space-y-4">
         <div class="bg-white p-4 rounded-xl shadow space-y-3">
           <h2 class="text-sm font-bold text-blue-900">Correção por Câmera (QR Code + Leitura Óptica + Ajuste Manual)</h2>
-          <p class="text-xs text-gray-600">Aponte a câmera para o QR Code da folha para identificar o aluno e a prova.</p>
+          <p class="text-xs text-gray-600">Aponte a câmera para o QR Code da folha (incluindo folhas geradas anteriormente) para identificar o aluno e a prova.</p>
           
           <div id="status-leitor-box" class="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs font-semibold text-blue-900 text-center">
             Aguardando leitura do QR Code do aluno...
@@ -268,6 +268,7 @@
     window.alunosSalvos = [];
     window.provasSalvas = [];
     window.resultadosSalvos = [];
+    window.mapaQrPersistente = {};
 
     let videoStream = null;
     let modoLeitura = 'qrcode';
@@ -352,6 +353,12 @@
         const rSnap = await db.collection("resultados").get();
         window.resultadosSalvos = [];
         rSnap.forEach(d => window.resultadosSalvos.push({id: d.id, ...d.data()}));
+
+        const qSnap = await db.collection("codigos_qr").get();
+        window.mapaQrPersistente = {};
+        qSnap.forEach(d => {
+          window.mapaQrPersistente[d.id] = d.data();
+        });
 
         atualizarSelectsTurmas();
         renderizarGerenciamentoTurmas();
@@ -687,7 +694,6 @@
         const colunas = parseInt(prova.colunas) || 1;
         const formato = prova.formato || 'circulo';
 
-        // Mapa de referência rápida para o leitor reconhecer o aluno e a prova pelo código curto
         window.mapaQrGerado = window.mapaQrGerado || {};
 
         for(let idx = 0; idx < alunosAlvos.length; idx++) {
@@ -704,9 +710,8 @@
           doc.text(`Turma: ${aluno.turma} | Avaliação: ${prova.nome}`, 14, 29);
           doc.line(14, 33, 196, 33);
 
-          // Código curto (ex: Q1|001) para nunca estourar a capacidade do QR Code
           const codCurto = `Q1|${String(idx + 1).padStart(3, '0')}`;
-          window.mapaQrGerado[codCurto] = {
+          const infoQr = {
             alunoId: aluno.id,
             alunoNome: aluno.nome,
             turma: aluno.turma,
@@ -714,12 +719,15 @@
             provaNome: prova.nome
           };
 
+          window.mapaQrGerado[codCurto] = infoQr;
+          window.mapaQrPersistente[codCurto] = infoQr;
+          await db.collection("codigos_qr").doc(codCurto).set(infoQr, { merge: true });
+
           const qrDataUrl = gerarQrCodeSeguroDataUrl(codCurto);
           if(qrDataUrl) {
             doc.addImage(qrDataUrl, 'PNG', 165, 10, 30, 30);
           }
 
-          // Descemos as questões em 2 cm (de 40 para 60 mm) para não encostar no QR code
           let startY = 60;
           let colX = 14;
           const espacoColuna = colunas === 2 ? 95 : 180;
@@ -802,11 +810,26 @@
       }
     }
 
-    function interpretarQrCodeLido(textoQr) {
+    async function interpretarQrCodeLido(textoQr) {
       const limpo = String(textoQr || '').trim();
+      if (!limpo) return null;
+
       if (window.mapaQrGerado && window.mapaQrGerado[limpo]) {
         return window.mapaQrGerado[limpo];
       }
+
+      if (window.mapaQrPersistente && window.mapaQrPersistente[limpo]) {
+        return window.mapaQrPersistente[limpo];
+      }
+
+      try {
+        const docQr = await db.collection("codigos_qr").doc(limpo).get();
+        if (docQr.exists) {
+          const dados = docQr.data();
+          window.mapaQrPersistente[limpo] = dados;
+          return dados;
+        }
+      } catch (_) {}
 
       try {
         const obj = JSON.parse(limpo);
@@ -819,16 +842,17 @@
       if (partes.length >= 2 && partes[0] && partes[1]) {
         return { alunoId: partes[0], provaId: partes[1] };
       }
+
       return null;
     }
 
-    function processarFrameCamera() {
+    async function processarFrameCamera() {
       if(!videoStream) return;
       const video = document.getElementById('video-webcam');
       const canvas = document.getElementById('canvas-webcam');
       const context = canvas.getContext('2d');
 
-      if(video.readyState === video.HAVE_ENOUGH_DATA) {
+      if(video.readyState === video.HAVE_ENOUGH_DATA && modoLeitura === 'qrcode') {
         canvas.height = video.videoHeight;
         canvas.width = video.videoWidth;
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -836,30 +860,31 @@
         const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "dontInvert" });
 
         if(code) {
-          if(modoLeitura === 'qrcode') {
-            const parsed = interpretarQrCodeLido(code.data);
-            if(parsed) {
-              const alunoEncontrado = window.alunosSalvos.find(a => a.id === parsed.alunoId);
-              const provaEncontrada = window.provasSalvas.find(p => p.id === parsed.provaId);
+          const parsed = await interpretarQrCodeLido(code.data);
+          if(parsed && parsed.alunoId && parsed.provaId) {
+            const alunoEncontrado = window.alunosSalvos.find(a => a.id === parsed.alunoId);
+            const provaEncontrada = window.provasSalvas.find(p => p.id === parsed.provaId);
 
-              alunoDetectadoTemp = {
-                alunoId: parsed.alunoId,
-                alunoNome: alunoEncontrado ? alunoEncontrado.nome : (parsed.alunoNome || 'Aluno'),
-                turma: alunoEncontrado ? alunoEncontrado.turma : (parsed.turma || ''),
-                provaId: parsed.provaId,
-                provaNome: provaEncontrada ? provaEncontrada.nome : (parsed.provaNome || parsed.provaId)
-              };
-              
-              document.getElementById('status-leitor-box').innerText = "QR Code lido com sucesso! Confirme abaixo.";
-              document.getElementById('txt-aluno-confirmado').innerText = `Aluno: ${alunoDetectadoTemp.alunoNome} (${alunoDetectadoTemp.turma})`;
-              document.getElementById('txt-prova-confirmada').innerText = `Prova: ${alunoDetectadoTemp.provaNome}`;
-              document.getElementById('modal-confirmacao-aluno').classList.remove('hidden');
-              return;
-            }
+            alunoDetectadoTemp = {
+              alunoId: parsed.alunoId,
+              alunoNome: alunoEncontrado ? alunoEncontrado.nome : (parsed.alunoNome || 'Aluno'),
+              turma: alunoEncontrado ? alunoEncontrado.turma : (parsed.turma || ''),
+              provaId: parsed.provaId,
+              provaNome: provaEncontrada ? provaEncontrada.nome : (parsed.provaNome || parsed.provaId)
+            };
+
+            modoLeitura = 'confirmando';
+            document.getElementById('status-leitor-box').innerText = "QR Code lido com sucesso! Confirme abaixo.";
+            document.getElementById('txt-aluno-confirmado').innerText = `Aluno: ${alunoDetectadoTemp.alunoNome} (${alunoDetectadoTemp.turma})`;
+            document.getElementById('txt-prova-confirmada').innerText = `Prova: ${alunoDetectadoTemp.provaNome}`;
+            document.getElementById('modal-confirmacao-aluno').classList.remove('hidden');
+            return;
           }
         }
       }
-      requestAnimationFrame(processarFrameCamera);
+      if(videoStream) {
+        requestAnimationFrame(processarFrameCamera);
+      }
     }
 
     window.iniciarLeituraRespostasCamera = function() {
@@ -869,12 +894,12 @@
       
       setTimeout(() => {
         abrirModalAjusteRespostas();
-      }, 3000);
+      }, 2000);
     };
 
     function abrirModalAjusteRespostas() {
       provaAtualCorrecao = window.provasSalvas.find(p => p.id === alunoDetectadoTemp.provaId);
-      if(!provaAtualCorrecao) return alert("Prova não encontrada.");
+      if(!provaAtualCorrecao) return alert("Prova não encontrada no sistema.");
 
       respostasLidasTemp = {};
       let letras = ['A', 'B', 'C', 'D', 'E'];
@@ -908,7 +933,7 @@
 
       let notaCalculada = (acertos / provaAtualCorrecao.qts) * provaAtualCorrecao.valor;
 
-      await db.collection("resultados").add({
+      const novoResultado = {
         idProva: provaAtualCorrecao.id,
         alunoId: alunoDetectadoTemp.alunoId,
         aluno: alunoDetectadoTemp.alunoNome,
@@ -917,7 +942,10 @@
         total: provaAtualCorrecao.qts,
         nota: notaCalculada.toFixed(2),
         respostas: respostasLidasTemp
-      });
+      };
+
+      await db.collection("resultados").add(novoResultado);
+      window.resultadosSalvos.push(novoResultado);
 
       document.getElementById('modal-ajuste-respostas').classList.add('hidden');
       document.getElementById('status-leitor-box').innerHTML = `<span class="text-emerald-700 font-bold">Salvo com sucesso! Nota de ${alunoDetectadoTemp.alunoNome}: ${notaCalculada.toFixed(2)}</span>`;
@@ -925,7 +953,7 @@
       setTimeout(() => {
         prepararLeitorCamera();
         requestAnimationFrame(processarFrameCamera);
-      }, 4000);
+      }, 3000);
     };
 
     window.reiniciarLeitor = function() {
