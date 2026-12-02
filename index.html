@@ -181,7 +181,7 @@
       <!-- SEÇÃO 4: CORREÇÃO POR CÂMERA -->
       <div id="secao-corrigir" class="hidden space-y-4">
         <div class="bg-white p-4 rounded-xl shadow space-y-3">
-          <h2 class="text-sm font-bold text-blue-900">Correção por Câmera (QR Code + Foto Enquadrada + Conferência)</h2>
+          <h2 class="text-sm font-bold text-blue-900">Correção por Câmera (QR Code + Foto Vertical + Conferência)</h2>
           <p class="text-xs text-gray-600">Aponte a câmera para o QR Code da folha para identificar ou vincular o aluno e a prova.</p>
           
           <div id="status-leitor-box" class="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs font-semibold text-blue-900 text-center">
@@ -213,13 +213,13 @@
             <button onclick="reiniciarLeitor()" class="w-full bg-gray-300 text-gray-700 p-1.5 rounded text-xs">Cancelar / Ler Outro</button>
           </div>
 
-          <!-- JANELA DE ENQUADRAMENTO E FOTO DAS RESPOSTAS -->
+          <!-- JANELA DE ENQUADRAMENTO VERTICAL E FOTO DAS RESPOSTAS -->
           <div id="modal-enquadramento-foto" class="hidden border-2 border-emerald-500 bg-emerald-50 p-3 rounded-xl space-y-2">
-            <p class="text-xs font-bold text-emerald-950">Enquadre a Folha do Gabarito na Moldura para Tirar a Foto</p>
+            <p class="text-xs font-bold text-emerald-950">Enquadre a Folha na VERTICAL para Tirar a Foto</p>
             <p id="info-aluno-foto" class="text-[11px] text-emerald-900 font-semibold"></p>
-            <p class="text-[11px] text-gray-700">Alinhe a folha inteira dentro das bordas verdes (cabeçalho no topo, questões no meio e assinatura embaixo) e clique em <strong>Tirar Foto</strong>.</p>
+            <p class="text-[11px] text-gray-700">Mantenha a folha na <strong>vertical</strong> dentro das guias (topo com cabeçalho/QR no alto, questões descendo no meio e assinatura na base) e clique em <strong>Tirar Foto</strong>.</p>
             <div class="flex flex-wrap gap-2 pt-1">
-              <button type="button" onclick="tirarFotoGabarito()" class="flex-1 bg-emerald-700 text-white p-2 rounded-lg text-xs font-bold hover:bg-emerald-800 transition">Tirar Foto</button>
+              <button type="button" onclick="tirarFotoGabarito()" class="flex-1 bg-emerald-700 text-white p-2 rounded-lg text-xs font-bold hover:bg-emerald-800 transition">Tirar Foto (Vertical)</button>
               <label class="bg-blue-800 text-white px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer hover:bg-blue-900 transition">
                 Selecionar Foto
                 <input type="file" id="input-arquivo-gabarito" accept="image/*" capture="environment" class="hidden" onchange="lerFotoArquivoGabarito(event)">
@@ -251,22 +251,26 @@
             </div>
           </div>
 
-          <div class="relative rounded-lg overflow-hidden border bg-black aspect-video flex items-center justify-center">
+          <!-- ÁREA DE CÂMERA (Muda para formato vertical quando estiver tirando foto da folha) -->
+          <div id="box-camera-container" class="relative rounded-lg overflow-hidden border bg-black aspect-video mx-auto w-full flex items-center justify-center transition-all">
             <video id="video-webcam" class="w-full h-full object-cover" autoplay playsinline muted></video>
             <canvas id="canvas-webcam" class="hidden"></canvas>
             <!-- Moldura de leitura QR -->
             <div id="scanner-laser" class="absolute inset-0 border-2 border-red-500 opacity-40 pointer-events-none"></div>
-            <!-- Moldura de enquadramento da folha inteira para foto -->
-            <div id="guia-enquadramento-folha" class="hidden absolute inset-4 sm:inset-x-16 sm:inset-y-3 border-2 border-dashed border-emerald-400 rounded-md pointer-events-none flex flex-col justify-between p-1.5">
-              <div class="flex justify-between items-center text-[10px] font-bold">
-                <span class="bg-emerald-950/80 text-emerald-300 px-1.5 py-0.5 rounded">TOPO DA FOLHA</span>
-                <span class="bg-emerald-950/80 text-emerald-300 px-1.5 py-0.5 rounded">ALINHE AS BORDAS</span>
+            <!-- Moldura VERTICAL de enquadramento da folha para foto -->
+            <div id="guia-enquadramento-folha" class="hidden absolute inset-x-4 inset-y-2 border-2 border-dashed border-emerald-400 rounded-md pointer-events-none flex flex-col justify-between p-1.5">
+              <div class="flex justify-between items-center text-[9px] font-bold">
+                <span class="bg-emerald-950/85 text-emerald-300 px-1.5 py-0.5 rounded">TOPO (CABEÇALHO / QR)</span>
+                <span class="bg-emerald-950/85 text-emerald-300 px-1.5 py-0.5 rounded">FOLHA VERTICAL</span>
               </div>
-              <div class="border border-emerald-300/50 rounded-sm h-[62%] flex items-center justify-center">
-                <span class="bg-black/55 text-white text-[10px] px-2 py-0.5 rounded">Área das Questões</span>
+              <div class="border border-emerald-300/60 rounded-sm h-[64%] flex flex-col justify-between px-2 py-1">
+                <span class="self-center bg-black/60 text-white text-[9px] px-2 py-0.5 rounded">Questões (1 → N)</span>
+                <div class="flex justify-around text-[8px] font-bold text-emerald-200 bg-black/40 py-0.5 rounded">
+                  <span>A</span><span>B</span><span>C</span><span>D</span><span id="guia-letra-e">E</span>
+                </div>
               </div>
-              <div class="text-center text-[10px] font-bold">
-                <span class="bg-emerald-950/80 text-emerald-300 px-1.5 py-0.5 rounded">BASE DA FOLHA</span>
+              <div class="text-center text-[9px] font-bold">
+                <span class="bg-emerald-950/85 text-emerald-300 px-1.5 py-0.5 rounded">BASE (ASSINATURA)</span>
               </div>
             </div>
           </div>
@@ -921,11 +925,24 @@
       }
     };
 
+    function setOrientacaoCameraVertical(vertical) {
+      const box = document.getElementById('box-camera-container');
+      if (!box) return;
+      if (vertical) {
+        box.classList.remove('aspect-video', 'w-full');
+        box.classList.add('aspect-[3/4]', 'max-w-[340px]', 'w-full');
+      } else {
+        box.classList.remove('aspect-[3/4]', 'max-w-[340px]');
+        box.classList.add('aspect-video', 'w-full');
+      }
+    }
+
     function prepararLeitorCamera() {
       modoLeitura = 'qrcode';
       codigoQrPendenteVinculo = null;
       const arq = document.getElementById('input-arquivo-gabarito');
       if (arq) arq.value = '';
+      setOrientacaoCameraVertical(false);
       document.getElementById('status-leitor-box').innerText = "Aguardando leitura do QR Code do aluno...";
       document.getElementById('modal-vincular-qr-antigo').classList.add('hidden');
       document.getElementById('modal-confirmacao-aluno').classList.add('hidden');
@@ -937,10 +954,18 @@
 
     window.ligarCameraLeitor = async function() {
       const video = document.getElementById('video-webcam');
+      const vertical = modoLeitura === 'foto';
       try {
-        videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (videoStream) {
+          videoStream.getTracks().forEach(t => t.stop());
+          videoStream = null;
+        }
+        const constraints = vertical
+          ? { video: { facingMode: "environment", width: { ideal: 720 }, height: { ideal: 1280 } } }
+          : { video: { facingMode: "environment" } };
+        videoStream = await navigator.mediaDevices.getUserMedia(constraints);
         video.srcObject = videoStream;
-        video.play();
+        await video.play();
         document.getElementById('btn-ligar-camera').classList.add('hidden');
         if (modoLeitura === 'qrcode') {
           requestAnimationFrame(processarFrameCamera);
@@ -1124,12 +1149,18 @@
       }
     }
 
-    // Abre a etapa de enquadramento e foto da folha do aluno
+    // Abre a etapa de enquadramento VERTICAL e foto da folha do aluno
     window.iniciarLeituraRespostasCamera = async function() {
       provaAtualCorrecao = window.provasSalvas.find(p => p.id === alunoDetectadoTemp.provaId);
       if(!provaAtualCorrecao) return alert("Prova não encontrada no sistema.");
 
       modoLeitura = 'foto';
+      setOrientacaoCameraVertical(true);
+
+      const opcoes = parseInt(provaAtualCorrecao.opcoes) || 4;
+      const guiaE = document.getElementById('guia-letra-e');
+      if (guiaE) guiaE.classList.toggle('hidden', opcoes < 5);
+
       document.getElementById('modal-confirmacao-aluno').classList.add('hidden');
       document.getElementById('modal-ajuste-respostas').classList.add('hidden');
       document.getElementById('scanner-laser').classList.add('hidden');
@@ -1137,43 +1168,71 @@
       document.getElementById('info-aluno-foto').innerText =
         `Aluno: ${alunoDetectadoTemp.alunoNome} (${alunoDetectadoTemp.turma}) • Prova: ${provaAtualCorrecao.nome}`;
       document.getElementById('status-leitor-box').innerText =
-        `Enquadre a folha de ${alunoDetectadoTemp.alunoNome} e tire a foto.`;
+        `Enquadre a folha na VERTICAL para ${alunoDetectadoTemp.alunoNome} e tire a foto.`;
       document.getElementById('modal-enquadramento-foto').classList.remove('hidden');
 
-      await atualizarStatusEquipe(`Fotografando folha de ${alunoDetectadoTemp.alunoNome} (${alunoDetectadoTemp.turma})`);
+      await atualizarStatusEquipe(`Fotografando (vertical) folha de ${alunoDetectadoTemp.alunoNome} (${alunoDetectadoTemp.turma})`);
 
-      if (!videoStream) {
-        await window.ligarCameraLeitor();
-      }
+      await window.ligarCameraLeitor();
     };
 
-    function lerRespostasDaFotoCanvas(canvas, prova) {
+    // Normaliza qualquer imagem/foto para orientação vertical (altura >= largura)
+    function desenharEmCanvasVertical(imgOuVideo, srcW, srcH, targetCanvas) {
+      const ctx = targetCanvas.getContext('2d');
+      if (srcW > srcH) {
+        // Rotaciona 90° horário para manter a folha em pé (vertical)
+        const maxSide = 960;
+        const scale = Math.min(1, maxSide / srcW);
+        const w = Math.max(1, Math.round(srcW * scale));
+        const h = Math.max(1, Math.round(srcH * scale));
+        targetCanvas.width = h;
+        targetCanvas.height = w;
+        ctx.save();
+        ctx.translate(h, 0);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(imgOuVideo, 0, 0, w, h);
+        ctx.restore();
+      } else {
+        const maxSide = 1080;
+        const scale = Math.min(1, maxSide / Math.max(srcW, srcH));
+        targetCanvas.width = Math.max(1, Math.round(srcW * scale));
+        targetCanvas.height = Math.max(1, Math.round(srcH * scale));
+        ctx.drawImage(imgOuVideo, 0, 0, targetCanvas.width, targetCanvas.height);
+      }
+    }
+
+    function lerRespostasDaFotoVerticalCanvas(canvas, prova) {
       const respostas = {};
       const letras = ['A', 'B', 'C', 'D', 'E'];
-      const ctx = canvas.getContext('2d');
-      const w = canvas.width || 640;
-      const h = canvas.height || 480;
-
-      // Enquadramento da folha: topo (cabeçalho), meio (questões), base (assinatura)
-      const folhaX0 = Math.floor(w * 0.08);
-      const folhaW = Math.max(20, Math.floor(w * 0.84));
-      const questoesY0 = Math.floor(h * 0.24);
-      const questoesH = Math.max(20, Math.floor(h * 0.62));
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const w = canvas.width || 600;
+      const h = canvas.height || 800;
 
       const colunas = parseInt(prova.colunas) || 1;
       const qts = parseInt(prova.qts) || 10;
-      const opcoes = parseInt(prova.opcoes) || 4;
+      const opcoes = Math.min(5, Math.max(2, parseInt(prova.opcoes) || 4));
 
-      // Luminância média de referência na margem esquerda da folha
-      let somaRef = 0;
-      let contRef = 0;
-      for (let y = questoesY0; y < questoesY0 + questoesH; y += Math.max(1, Math.floor(questoesH / 20))) {
-        const px = Math.min(w - 1, folhaX0 + Math.floor(folhaW * 0.04));
-        const d = ctx.getImageData(px, y, 1, 1).data;
-        somaRef += 0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2];
-        contRef++;
-      }
-      const lumFundo = contRef > 0 ? somaRef / contRef : 225;
+      // Área vertical da grade de questões (abaixo do cabeçalho e acima da assinatura)
+      const folhaX0 = Math.floor(w * 0.07);
+      const folhaW = Math.max(30, Math.floor(w * 0.86));
+      const questoesY0 = Math.floor(h * 0.21);
+      const questoesH = Math.max(40, Math.floor(h * 0.64));
+
+      // Usa os cantos da área de questões como referência branca/clara do papel
+      const cantosRef = [
+        [folhaX0 + 4, questoesY0 + 4],
+        [folhaX0 + folhaW - 4, questoesY0 + 4],
+        [folhaX0 + 4, questoesY0 + questoesH - 4],
+        [folhaX0 + folhaW - 4, questoesY0 + questoesH - 4]
+      ];
+      let lumPapel = 0;
+      cantosRef.forEach(([rx, ry]) => {
+        const cx = Math.min(w - 1, Math.max(0, rx));
+        const cy = Math.min(h - 1, Math.max(0, ry));
+        const d = ctx.getImageData(cx, cy, 1, 1).data;
+        lumPapel += 0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2];
+      });
+      lumPapel = lumPapel / cantosRef.length;
 
       for (let i = 1; i <= qts; i++) {
         let colIdx = 0;
@@ -1195,35 +1254,56 @@
 
         const colWidth = folhaW / colunas;
         const colX0 = folhaX0 + colIdx * colWidth;
-        const optsX0 = colX0 + colWidth * 0.22;
-        const optsW = colWidth * 0.74;
+        // Após o número da questão (ex: "1."), vêm as bolhas/caixas A, B, C, D, E
+        const optsX0 = colX0 + colWidth * 0.24;
+        const optsW = colWidth * 0.72;
         const cy = Math.floor(questoesY0 + ((linhaNaColuna - 0.5) / linhasColuna) * questoesH);
-        const raio = Math.max(4, Math.floor(Math.min(optsW / opcoes, questoesH / linhasColuna) * 0.34));
+        const stepX = optsW / opcoes;
+        const raioInterno = Math.max(3, Math.floor(Math.min(stepX, questoesH / linhasColuna) * 0.24));
+        const raioExterno = Math.max(raioInterno + 3, Math.floor(raioInterno * 1.65));
 
         let melhorOpcao = 0;
-        let maiorEscurecimento = -Infinity;
+        let melhorPontuacao = -Infinity;
 
         for (let o = 0; o < opcoes; o++) {
           const cx = Math.floor(optsX0 + ((o + 0.5) / opcoes) * optsW);
-          const x0 = Math.max(0, cx - raio);
-          const y0 = Math.max(0, cy - raio);
-          const rw = Math.min(w - x0, raio * 2);
-          const rh = Math.min(h - y0, raio * 2);
 
+          // 1) Escurecimento no miolo da bolha/marcação
+          const x0 = Math.max(0, cx - raioInterno);
+          const y0 = Math.max(0, cy - raioInterno);
+          const rw = Math.min(w - x0, raioInterno * 2);
+          const rh = Math.min(h - y0, raioInterno * 2);
           if (rw <= 0 || rh <= 0) continue;
-          const pixels = ctx.getImageData(x0, y0, rw, rh).data;
-          let somaEscuro = 0;
-          let totalPx = 0;
 
-          for (let p = 0; p < pixels.length; p += 4) {
-            const lum = 0.299 * pixels[p] + 0.587 * pixels[p + 1] + 0.114 * pixels[p + 2];
-            somaEscuro += Math.max(0, lumFundo - lum);
-            totalPx++;
+          const dataIn = ctx.getImageData(x0, y0, rw, rh).data;
+          let escuroMiolo = 0;
+          let countIn = 0;
+          for (let p = 0; p < dataIn.length; p += 4) {
+            const lum = 0.299 * dataIn[p] + 0.587 * dataIn[p + 1] + 0.114 * dataIn[p + 2];
+            escuroMiolo += Math.max(0, lumPapel - lum);
+            countIn++;
           }
+          const mediaMiolo = countIn > 0 ? escuroMiolo / countIn : 0;
 
-          const mediaEscuro = totalPx > 0 ? somaEscuro / totalPx : 0;
-          if (mediaEscuro > maiorEscurecimento) {
-            maiorEscurecimento = mediaEscuro;
+          // 2) Luminância ao redor (anel externo) para diferenciar traço da borda vs. preenchimento interno
+          const ox0 = Math.max(0, cx - raioExterno);
+          const oy0 = Math.max(0, cy - raioExterno);
+          const orw = Math.min(w - ox0, raioExterno * 2);
+          const orh = Math.min(h - oy0, raioExterno * 2);
+          const dataOut = ctx.getImageData(ox0, oy0, orw, orh).data;
+          let escuroAnel = 0;
+          let countOut = 0;
+          for (let p = 0; p < dataOut.length; p += 4) {
+            const lum = 0.299 * dataOut[p] + 0.587 * dataOut[p + 1] + 0.114 * dataOut[p + 2];
+            escuroAnel += Math.max(0, lumPapel - lum);
+            countOut++;
+          }
+          const mediaAnel = countOut > 0 ? escuroAnel / countOut : 0;
+
+          // Marcação preenchida tem miolo bem mais escuro que o anel ao redor
+          const pontuacao = mediaMiolo * 1.4 - mediaAnel * 0.6;
+          if (pontuacao > melhorPontuacao) {
+            melhorPontuacao = pontuacao;
             melhorOpcao = o;
           }
         }
@@ -1242,12 +1322,11 @@
         return alert("Ligue a câmera primeiro ou use 'Selecionar Foto'.");
       }
 
-      canvas.width = video.videoWidth || 640;
-      canvas.height = video.videoHeight || 480;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const srcW = video.videoWidth || 720;
+      const srcH = video.videoHeight || 1280;
+      desenharEmCanvasVertical(video, srcW, srcH, canvas);
 
-      respostasLidasTemp = lerRespostasDaFotoCanvas(canvas, provaAtualCorrecao);
+      respostasLidasTemp = lerRespostasDaFotoVerticalCanvas(canvas, provaAtualCorrecao);
       abrirModalAjusteRespostas();
     };
 
@@ -1267,24 +1346,8 @@
         const img = new Image();
         img.onload = function() {
           const canvas = document.getElementById('canvas-webcam');
-          const maxDim = 960;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            if (w > h) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
-            }
-          }
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-
-          respostasLidasTemp = lerRespostasDaFotoCanvas(canvas, provaAtualCorrecao);
+          desenharEmCanvasVertical(img, img.width, img.height, canvas);
+          respostasLidasTemp = lerRespostasDaFotoVerticalCanvas(canvas, provaAtualCorrecao);
           abrirModalAjusteRespostas();
         };
         img.src = e.target.result;
@@ -1357,10 +1420,10 @@
       document.getElementById('status-leitor-box').innerHTML = `<span class="text-emerald-700 font-bold">Salvo com sucesso! Nota de ${alunoDetectadoTemp.alunoNome}: ${notaCalculada.toFixed(2)}</span>`;
       await limparStatusEquipe();
 
-      setTimeout(() => {
+      setTimeout(async () => {
         prepararLeitorCamera();
         if (videoStream) {
-          requestAnimationFrame(processarFrameCamera);
+          await window.ligarCameraLeitor();
         }
       }, 2500);
     };
@@ -1429,7 +1492,7 @@
       await limparStatusEquipe();
       prepararLeitorCamera();
       if (videoStream) {
-        requestAnimationFrame(processarFrameCamera);
+        await window.ligarCameraLeitor();
       }
     };
 
