@@ -11,6 +11,12 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <!-- jsQR para Leitura de Câmera -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    .corner-tl { border-top: 4px solid #34d399; border-left: 4px solid #34d399; }
+    .corner-tr { border-top: 4px solid #34d399; border-right: 4px solid #34d399; }
+    .corner-bl { border-bottom: 4px solid #34d399; border-left: 4px solid #34d399; }
+    .corner-br { border-bottom: 4px solid #34d399; border-right: 4px solid #34d399; }
+  </style>
 </head>
 <body class="bg-gray-50 text-gray-800 font-sans antialiased">
 
@@ -18,7 +24,7 @@
   <div id="auth-container" class="min-h-screen flex items-center justify-center p-4 bg-gray-100">
     <div class="bg-white p-6 rounded-xl shadow-md w-full max-w-sm">
       <h2 class="text-xl font-bold text-center text-blue-900 mb-2">Escola Estadual São Tomaz de Aquino</h2>
-      <p class="text-xs text-center text-gray-500 mb-4">Sistema de Correção por QR Code</p>
+      <p class="text-xs text-center text-gray-500 mb-4">Sistema de Correção por QR Code e Foto</p>
       <div class="mb-3">
         <label class="block text-xs font-medium text-gray-700 mb-1">E-mail</label>
         <input type="email" id="login-email" class="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="professor@escola.com">
@@ -181,8 +187,8 @@
       <!-- SEÇÃO 4: CORREÇÃO POR CÂMERA E FOTO -->
       <div id="secao-corrigir" class="hidden space-y-4">
         <div class="bg-white p-4 rounded-xl shadow space-y-3">
-          <h2 class="text-sm font-bold text-blue-900">Correção por QR Code + Captura de Foto do Gabarito</h2>
-          <p class="text-xs text-gray-600">1. Leia o QR Code da folha para identificar ou vincular o aluno e a prova. 2. Após confirmar, tire uma foto do gabarito e confira as respostas antes de incluir no sistema.</p>
+          <h2 class="text-sm font-bold text-blue-900">Correção por QR Code + Enquadramento e Foto do Gabarito</h2>
+          <p class="text-xs text-gray-600">1. Leia o QR Code da folha para identificar ou vincular o aluno. 2. Alinhe o gabarito nas marcações da janela e tire a foto. 3. Confira todas as respostas na janela de conferência antes de incluir no sistema.</p>
           
           <div id="status-leitor-box" class="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs font-semibold text-blue-900 text-center">
             Aguardando leitura do QR Code do aluno...
@@ -209,28 +215,56 @@
             <p class="text-xs font-bold text-amber-900">Aluno Identificado via QR Code:</p>
             <p id="txt-aluno-confirmado" class="text-sm font-bold text-gray-800"></p>
             <p id="txt-prova-confirmada" class="text-xs text-gray-600"></p>
-            <button onclick="prepararCapturaFotoGabarito()" class="w-full bg-amber-600 text-white p-2 rounded text-xs font-bold">Confirmar Aluno e Tirar Foto do Gabarito</button>
+            <button onclick="abrirJanelaCapturaFoto()" class="w-full bg-amber-600 text-white p-2.5 rounded text-xs font-bold hover:bg-amber-700 transition">Confirmar Aluno e Abrir Janela de Foto</button>
             <button onclick="reiniciarLeitor()" class="w-full bg-gray-300 text-gray-700 p-1.5 rounded text-xs">Cancelar / Ler Outro</button>
           </div>
 
-          <!-- Janela de Captura de Foto do Gabarito -->
-          <div id="modal-captura-foto" class="hidden border border-emerald-300 bg-emerald-50 p-3 rounded-lg space-y-3">
-            <div class="flex justify-between items-center">
-              <p class="text-xs font-bold text-emerald-900">Etapa de Foto do Gabarito</p>
-              <span id="badge-aluno-foto" class="text-[11px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded"></span>
+          <!-- JANELA DE CAPTURA DE FOTO COM MARCAÇÕES DE ENQUADRAMENTO -->
+          <div id="modal-captura-foto" class="hidden border-2 border-emerald-500 bg-emerald-50 p-3 rounded-xl space-y-3 shadow">
+            <div class="flex justify-between items-center gap-2 flex-wrap">
+              <div>
+                <p class="text-xs font-bold text-emerald-950">Enquadrar e Fotografar Gabarito do Aluno</p>
+                <p id="subtitulo-enquadramento-prova" class="text-[11px] text-emerald-800"></p>
+              </div>
+              <span id="badge-aluno-foto" class="text-[11px] font-bold text-emerald-900 bg-emerald-200 px-2.5 py-1 rounded"></span>
             </div>
-            <p class="text-[11px] text-gray-700">Posicione a folha do gabarito na câmera e clique em <strong>Tirar Foto</strong> (ou envie uma foto da galeria/câmera do aparelho).</p>
-            
+
+            <div class="relative rounded-xl overflow-hidden border-2 border-emerald-600 bg-black aspect-[3/4] sm:aspect-video flex items-center justify-center">
+              <video id="video-foto-gabarito" class="w-full h-full object-cover" autoplay playsinline muted></video>
+
+              <!-- Marcações Visuais de Enquadramento da Folha e Respostas -->
+              <div class="absolute inset-3 pointer-events-none flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                  <div class="w-7 h-7 corner-tl"></div>
+                  <div class="bg-emerald-950/80 text-emerald-200 text-[10px] font-semibold px-2 py-0.5 rounded border border-emerald-400/50">
+                    Alinhe o bloco de questões dentro da grade
+                  </div>
+                  <div class="w-7 h-7 corner-tr"></div>
+                </div>
+
+                <!-- Grade de marcação alinhada às questões e opções -->
+                <div id="overlay-grade-gabarito" class="my-auto mx-4 sm:mx-10 border border-dashed border-emerald-300/90 bg-emerald-400/5 rounded-md p-2 flex flex-col justify-between min-h-[68%]"></div>
+
+                <div class="flex justify-between items-end">
+                  <div class="w-7 h-7 corner-bl"></div>
+                  <div class="text-[10px] text-white/90 bg-black/60 px-2 py-0.5 rounded">
+                    Boa iluminação • Folha reta sem sombra forte
+                  </div>
+                  <div class="w-7 h-7 corner-br"></div>
+                </div>
+              </div>
+            </div>
+
             <div class="flex flex-col sm:flex-row gap-2">
-              <button type="button" onclick="tirarFotoDaCamera()" class="flex-1 bg-emerald-700 text-white p-2.5 rounded-lg text-xs font-bold hover:bg-emerald-800 transition">
-                Tirar Foto Agora
+              <button type="button" onclick="capturarFotoGabaritoAgora()" class="flex-1 bg-emerald-700 text-white p-2.5 rounded-lg text-xs font-bold hover:bg-emerald-800 transition">
+                Tirar Foto e Ler Respostas
               </button>
               <label class="flex-1 bg-blue-800 text-white p-2.5 rounded-lg text-xs font-bold text-center cursor-pointer hover:bg-blue-900 transition">
-                Escolher / Tirar Foto (Arquivo)
+                Enviar / Tirar Foto (Galeria/Câmera)
                 <input type="file" id="input-foto-gabarito" accept="image/*" capture="environment" class="hidden" onchange="processarFotoArquivo(event)">
               </label>
             </div>
-            <button type="button" onclick="reiniciarLeitor()" class="w-full bg-gray-200 text-gray-700 p-1.5 rounded text-xs">Cancelar / Voltar ao QR Code</button>
+            <button type="button" onclick="reiniciarLeitor()" class="w-full bg-gray-200 text-gray-700 p-1.5 rounded text-xs font-medium">Cancelar / Voltar ao QR Code</button>
           </div>
 
           <!-- JANELA DE CONFERÊNCIA DAS RESPOSTAS ANTES DE INCLUIR NO SISTEMA -->
@@ -240,25 +274,25 @@
                 <p class="text-sm font-bold text-blue-950">Conferência das Respostas do Aluno</p>
                 <p id="resumo-conferencia-aluno" class="text-xs text-blue-900 font-medium"></p>
               </div>
-              <span class="text-[10px] uppercase tracking-wide bg-blue-900 text-white px-2 py-1 rounded font-bold">Revisão Prévia</span>
+              <span class="text-[10px] uppercase tracking-wide bg-blue-900 text-white px-2 py-1 rounded font-bold">Conferência</span>
             </div>
 
             <p class="text-xs text-gray-700 bg-white p-2 rounded border border-blue-200">
-              Confira abaixo a foto capturada e as respostas lidas para <strong>este aluno</strong>. Altere qualquer questão se necessário antes de confirmar que o gabarito foi incluído nas respostas dos alunos.
+              Verifique abaixo a foto tirada e as respostas lidas. Se alguma bolha/letra precisar de correção, ajuste no seletor antes de confirmar que o gabarito foi incluído no sistema.
             </p>
 
             <!-- Prévia da Foto Tirada -->
             <div id="box-preview-foto-capturada" class="hidden bg-white p-2 rounded-lg border">
-              <span class="block text-[11px] font-bold text-gray-600 mb-1">Foto Capturada do Gabarito:</span>
-              <img id="img-preview-foto-gabarito" src="" alt="Foto do gabarito do aluno" class="max-h-48 w-auto mx-auto rounded border object-contain">
+              <span class="block text-[11px] font-bold text-gray-600 mb-1">Foto do Gabarito Capturada:</span>
+              <img id="img-preview-foto-gabarito" src="" alt="Foto do gabarito do aluno" class="max-h-52 w-auto mx-auto rounded border object-contain">
             </div>
 
             <!-- Respostas por Questão -->
-            <div id="container-ajuste-questoes" class="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-52 overflow-y-auto bg-white p-2.5 border rounded-lg"></div>
+            <div id="container-ajuste-questoes" class="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-56 overflow-y-auto bg-white p-2.5 border rounded-lg"></div>
 
             <div class="flex flex-col sm:flex-row gap-2 pt-1">
               <button type="button" onclick="salvarNotaAjustadaFinal()" class="flex-1 bg-emerald-700 text-white p-2.5 rounded-lg text-xs font-bold hover:bg-emerald-800 transition">
-                Confirmar e Incluir Respostas no Sistema
+                Confirmar e Incluir Gabarito no Sistema
               </button>
               <button type="button" onclick="refazerFotoGabarito()" class="bg-amber-600 text-white px-3 py-2.5 rounded-lg text-xs font-semibold hover:bg-amber-700 transition">
                 Tirar Outra Foto
@@ -269,13 +303,18 @@
             </div>
           </div>
 
-          <div class="relative rounded-lg overflow-hidden border bg-black aspect-video flex items-center justify-center">
-            <video id="video-webcam" class="w-full h-full object-cover" autoplay playsinline muted></video>
-            <canvas id="canvas-webcam" class="hidden"></canvas>
-            <div id="scanner-laser" class="absolute inset-0 border-2 border-red-500 opacity-40 pointer-events-none"></div>
+          <!-- CÂMERA DO LEITOR DE QR CODE -->
+          <div id="box-camera-qr" class="space-y-2">
+            <div class="relative rounded-lg overflow-hidden border bg-black aspect-video flex items-center justify-center">
+              <video id="video-webcam" class="w-full h-full object-cover" autoplay playsinline muted></video>
+              <div id="scanner-laser" class="absolute inset-6 border-2 border-dashed border-red-400 rounded-lg pointer-events-none flex items-center justify-center">
+                <span class="bg-black/60 text-white text-[10px] px-2 py-0.5 rounded">Aponte para o QR Code</span>
+              </div>
+            </div>
+            <button id="btn-ligar-camera" onclick="ligarCameraLeitor()" class="w-full bg-blue-900 text-white p-2 rounded-lg text-sm font-semibold">Ligar Câmera para Ler QR Code</button>
           </div>
 
-          <button id="btn-ligar-camera" onclick="ligarCameraLeitor()" class="w-full bg-blue-900 text-white p-2 rounded-lg text-sm font-semibold">Ligar Câmera para Leitura</button>
+          <canvas id="canvas-webcam" class="hidden"></canvas>
         </div>
 
         <!-- LISTA COMPARTILHADA DE GABARITOS INCLUÍDOS POR FOTO -->
@@ -284,7 +323,7 @@
             <h3 class="text-sm font-bold text-blue-900">Gabaritos Incluídos por Foto (Acesso Compartilhado)</h3>
             <span id="contador-gabaritos-foto" class="text-[11px] text-gray-500 font-semibold">0 registro(s)</span>
           </div>
-          <p class="text-[11px] text-gray-500">Todos os usuários com login podem visualizar e conferir os gabaritos incluídos por foto.</p>
+          <p class="text-[11px] text-gray-500">Todos os usuários com login podem visualizar e incluir gabaritos por foto na mesma base compartilhada.</p>
           <div id="lista-gabaritos-foto-compartilhada" class="space-y-2 max-h-60 overflow-y-auto text-xs pt-1">
             <p class="text-gray-400">Nenhum gabarito incluído ainda.</p>
           </div>
@@ -346,8 +385,9 @@
     window.resultadosSalvos = [];
     window.mapaQrPersistente = {};
 
-    let videoStream = null;
-    let modoLeitura = 'qrcode'; // 'qrcode' | 'confirmando' | 'foto' | 'conferencia'
+    let videoStreamQr = null;
+    let videoStreamFoto = null;
+    let modoLeitura = 'qrcode'; // 'qrcode' | 'vinculando' | 'confirmando' | 'foto' | 'conferencia'
     let codigoQrPendenteVinculo = null;
     let alunoDetectadoTemp = null;
     let provaAtualCorrecao = null;
@@ -411,11 +451,11 @@
 
     window.fazerLogout = async function() {
       await auth.signOut();
-      pararCamera();
+      pararTodasCameras();
     };
 
     window.mudarAba = function(aba) {
-      pararCamera();
+      pararTodasCameras();
       ['turmas', 'provas', 'gabaritos', 'corrigir', 'relatorios'].forEach(a => {
         document.getElementById(`secao-${a}`).classList.add('hidden');
         document.getElementById(`btn-aba-${a}`).className = "px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100 whitespace-nowrap text-xs font-semibold";
@@ -885,7 +925,24 @@
       }
     };
 
+    function pararStream(stream) {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+      }
+    }
+
+    function pararTodasCameras() {
+      pararStream(videoStreamQr);
+      videoStreamQr = null;
+      pararStream(videoStreamFoto);
+      videoStreamFoto = null;
+      const btnCam = document.getElementById('btn-ligar-camera');
+      if (btnCam) btnCam.classList.remove('hidden');
+    }
+
     function prepararLeitorCamera() {
+      pararStream(videoStreamFoto);
+      videoStreamFoto = null;
       modoLeitura = 'qrcode';
       codigoQrPendenteVinculo = null;
       fotoCapturadaDataUrl = null;
@@ -897,13 +954,15 @@
       document.getElementById('modal-captura-foto').classList.add('hidden');
       document.getElementById('modal-ajuste-respostas').classList.add('hidden');
       document.getElementById('box-preview-foto-capturada').classList.add('hidden');
+      document.getElementById('box-camera-qr').classList.remove('hidden');
     }
 
     window.ligarCameraLeitor = async function() {
       const video = document.getElementById('video-webcam');
       try {
-        videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-        video.srcObject = videoStream;
+        pararStream(videoStreamQr);
+        videoStreamQr = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = videoStreamQr;
         await video.play();
         document.getElementById('btn-ligar-camera').classList.add('hidden');
         if (modoLeitura === 'qrcode') {
@@ -913,15 +972,6 @@
         alert("Erro ao acessar a câmera: " + e.message);
       }
     };
-
-    function pararCamera() {
-      if(videoStream) {
-        videoStream.getTracks().forEach(t => t.stop());
-        videoStream = null;
-        const btnCam = document.getElementById('btn-ligar-camera');
-        if(btnCam) btnCam.classList.remove('hidden');
-      }
-    }
 
     function abrirModalVinculoQrAntigo(codigoLido) {
       codigoQrPendenteVinculo = codigoLido;
@@ -994,7 +1044,7 @@
       document.getElementById('modal-vincular-qr-antigo').classList.add('hidden');
       alunoDetectadoTemp = infoQr;
       modoLeitura = 'confirmando';
-      document.getElementById('status-leitor-box').innerText = "Aluno e prova vinculados! Confirme abaixo.";
+      document.getElementById('status-leitor-box').innerText = "Aluno e prova vinculados! Confirme abaixo para abrir a janela de foto.";
       document.getElementById('txt-aluno-confirmado').innerText = `Aluno: ${aluno.nome} (${aluno.turma})`;
       document.getElementById('txt-prova-confirmada').innerText = `Prova: ${prova.nome}`;
       document.getElementById('modal-confirmacao-aluno').classList.remove('hidden');
@@ -1041,7 +1091,7 @@
     }
 
     async function processarFrameCamera() {
-      if(!videoStream || modoLeitura !== 'qrcode') return;
+      if(!videoStreamQr || modoLeitura !== 'qrcode') return;
       const video = document.getElementById('video-webcam');
       const canvas = document.getElementById('canvas-webcam');
       const context = canvas.getContext('2d');
@@ -1073,7 +1123,7 @@
             };
 
             modoLeitura = 'confirmando';
-            document.getElementById('status-leitor-box').innerText = "QR Code lido com sucesso! Confirme abaixo.";
+            document.getElementById('status-leitor-box').innerText = "QR Code lido com sucesso! Confirme abaixo para abrir a janela de foto.";
             document.getElementById('txt-aluno-confirmado').innerText = `Aluno: ${alunoDetectadoTemp.alunoNome} (${alunoDetectadoTemp.turma})`;
             document.getElementById('txt-prova-confirmada').innerText = `Prova: ${alunoDetectadoTemp.provaNome}`;
             document.getElementById('modal-confirmacao-aluno').classList.remove('hidden');
@@ -1081,29 +1131,121 @@
           }
         }
       }
-      if(videoStream && modoLeitura === 'qrcode') {
+      if(videoStreamQr && modoLeitura === 'qrcode') {
         requestAnimationFrame(processarFrameCamera);
       }
     }
 
-    // Sai do modo leitor contínuo e entra no modo de captura de foto do gabarito
-    window.prepararCapturaFotoGabarito = async function() {
+    function montarOverlayEnquadramento(prova) {
+      const overlay = document.getElementById('overlay-grade-gabarito');
+      if (!overlay || !prova) return;
+
+      const qts = parseInt(prova.qts) || 10;
+      const opcoes = parseInt(prova.opcoes) || 4;
+      const colunas = parseInt(prova.colunas) || 1;
+      const letras = ['A', 'B', 'C', 'D', 'E'].slice(0, opcoes);
+
+      document.getElementById('subtitulo-enquadramento-prova').innerText =
+        `${prova.nome} • ${qts} questões • ${opcoes} opções (${letras.join(', ')}) • ${colunas} coluna(s)`;
+
+      const maxLinhasVisuais = Math.min(qts, 12);
+      let linhasHtml = '';
+      for (let i = 1; i <= maxLinhasVisuais; i++) {
+        const bolhas = letras.map(l => `<span class="w-3.5 h-3.5 rounded-full border border-emerald-300/90 inline-flex items-center justify-center text-[8px] text-emerald-200 font-bold">${l}</span>`).join('');
+        linhasHtml += `<div class="flex items-center justify-between px-1.5 border-b border-emerald-300/20 text-[9px] text-emerald-200/90"><span>${i}</span><div class="flex gap-1.5">${bolhas}</div></div>`;
+      }
+      if (qts > maxLinhasVisuais) {
+        linhasHtml += `<div class="text-center text-[9px] text-emerald-200 pt-0.5">+ ${qts - maxLinhasVisuais} questão(ões) abaixo</div>`;
+      }
+      overlay.innerHTML = linhasHtml;
+    }
+
+    // Abre a janela dedicada de foto com marcações de enquadramento
+    window.abrirJanelaCapturaFoto = async function() {
       provaAtualCorrecao = window.provasSalvas.find(p => p.id === alunoDetectadoTemp.provaId);
       if (!provaAtualCorrecao) {
         return alert("Prova não encontrada no sistema.");
       }
 
+      pararStream(videoStreamQr);
+      videoStreamQr = null;
       modoLeitura = 'foto';
+
       document.getElementById('modal-confirmacao-aluno').classList.add('hidden');
       document.getElementById('modal-ajuste-respostas').classList.add('hidden');
-      document.getElementById('badge-aluno-foto').innerText = `${alunoDetectadoTemp.alunoNome} • ${alunoDetectadoTemp.turma}`;
-      document.getElementById('status-leitor-box').innerText = `Modo Foto ativo para ${alunoDetectadoTemp.alunoNome}. Tire a foto do gabarito.`;
+      document.getElementById('box-camera-qr').classList.add('hidden');
+      document.getElementById('badge-aluno-foto').innerText = `${alunoDetectadoTemp.alunoNome} (${alunoDetectadoTemp.turma})`;
+      montarOverlayEnquadramento(provaAtualCorrecao);
       document.getElementById('modal-captura-foto').classList.remove('hidden');
+      document.getElementById('status-leitor-box').innerText =
+        `Alinhe o gabarito de ${alunoDetectadoTemp.alunoNome} nas marcações e tire a foto.`;
 
-      if (!videoStream) {
-        await window.ligarCameraLeitor();
+      const videoFoto = document.getElementById('video-foto-gabarito');
+      try {
+        pararStream(videoStreamFoto);
+        videoStreamFoto = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+        videoFoto.srcObject = videoStreamFoto;
+        await videoFoto.play();
+      } catch (e) {
+        console.warn("Câmera direta indisponível ou bloqueada:", e.message);
       }
     };
+
+    function calcularRegioesGrade(prova, w, h) {
+      const qts = parseInt(prova.qts) || 10;
+      const opcoes = parseInt(prova.opcoes) || 4;
+      const colunas = parseInt(prova.colunas) || 1;
+
+      // Área de enquadramento correspondente à moldura verde exibida na tela
+      const padX = w * 0.12;
+      const padYTop = h * 0.22;
+      const padYBot = h * 0.88;
+      const areaW = w - padX * 2;
+      const areaH = Math.max(20, padYBot - padYTop);
+
+      const regioes = [];
+      for (let i = 1; i <= qts; i++) {
+        let colIdx = 0;
+        let linhaNaColuna = i;
+        let totalLinhasColuna = qts;
+
+        if (colunas === 2) {
+          const metade = Math.ceil(qts / 2);
+          if (i <= metade) {
+            colIdx = 0;
+            linhaNaColuna = i;
+            totalLinhasColuna = metade;
+          } else {
+            colIdx = 1;
+            linhaNaColuna = i - metade;
+            totalLinhasColuna = Math.max(1, qts - metade);
+          }
+        }
+
+        const colWidth = areaW / colunas;
+        const colStartX = padX + colIdx * colWidth;
+        // Alternativas ocupam a porção direita da linha após o número da questão
+        const optsStartX = colStartX + colWidth * 0.24;
+        const optsWidth = colWidth * 0.72;
+
+        const cy = padYTop + ((linhaNaColuna - 0.5) / totalLinhasColuna) * areaH;
+        const stepX = optsWidth / opcoes;
+
+        const opcoesCoords = [];
+        for (let o = 0; o < opcoes; o++) {
+          const cx = optsStartX + (o + 0.5) * stepX;
+          opcoesCoords.push({
+            cx: Math.round(cx),
+            cy: Math.round(cy),
+            raio: Math.max(4, Math.round(Math.min(stepX, areaH / totalLinhasColuna) * 0.34))
+          });
+        }
+        regioes.push({ questao: i, opcoesCoords });
+      }
+      return regioes;
+    }
 
     function extrairRespostasDaImagemCanvas(sourceCanvas, prova) {
       const respostas = {};
@@ -1112,36 +1254,63 @@
       const w = sourceCanvas.width || 640;
       const h = sourceCanvas.height || 480;
 
-      // Amostragem de luminância da grade do gabarito na imagem capturada
-      for (let i = 1; i <= prova.qts; i++) {
-        const yRatio = 0.25 + ((i - 0.5) / Math.max(prova.qts, 1)) * 0.6;
-        const py = Math.min(h - 1, Math.max(0, Math.floor(yRatio * h)));
+      const regioes = calcularRegioesGrade(prova, w, h);
 
-        let idxEscolhido = 0;
-        let menorLuminancia = Infinity;
-
-        for (let o = 0; o < prova.opcoes; o++) {
-          const xRatio = 0.2 + ((o + 0.5) / Math.max(prova.opcoes, 1)) * 0.65;
-          const px = Math.min(w - 1, Math.max(0, Math.floor(xRatio * w)));
-          const pixel = ctx.getImageData(px, py, 1, 1).data;
-          const lum = 0.299 * pixel[0] + 0.587 * pixel[1] + 0.114 * pixel[2];
-          if (lum < menorLuminancia) {
-            menorLuminancia = lum;
-            idxEscolhido = o;
-          }
-        }
-
-        respostas[i] = letras[idxEscolhido] || 'A';
+      // Estima luminância média de fundo para separar marcação escura do papel claro
+      let somaFundo = 0;
+      let contFundo = 0;
+      for (let y = 10; y < h - 10; y += Math.max(1, Math.floor(h / 25))) {
+        const px = Math.floor(w * 0.05);
+        const d = ctx.getImageData(px, y, 1, 1).data;
+        somaFundo += 0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2];
+        contFundo++;
       }
+      const lumFundo = contFundo > 0 ? somaFundo / contFundo : 220;
+
+      regioes.forEach(({ questao, opcoesCoords }) => {
+        let melhorIdx = -1;
+        let maiorEscurecimento = -Infinity;
+
+        opcoesCoords.forEach((coord, idx) => {
+          const r = coord.raio;
+          const x0 = Math.max(0, coord.cx - r);
+          const y0 = Math.max(0, coord.cy - r);
+          const rw = Math.min(w - x0, r * 2);
+          const rh = Math.min(h - y0, r * 2);
+
+          if (rw <= 0 || rh <= 0) return;
+          const img = ctx.getImageData(x0, y0, rw, rh).data;
+          let somaEscura = 0;
+          let pixels = 0;
+
+          for (let p = 0; p < img.length; p += 4) {
+            const lum = 0.299 * img[p] + 0.587 * img[p + 1] + 0.114 * img[p + 2];
+            somaEscura += Math.max(0, lumFundo - lum);
+            pixels++;
+          }
+
+          const score = pixels > 0 ? somaEscura / pixels : 0;
+          if (score > maiorEscurecimento) {
+            maiorEscurecimento = score;
+            melhorIdx = idx;
+          }
+        });
+
+        // Se nenhuma opção tiver contraste mínimo em relação ao fundo, marca 'A' como fallback editável
+        respostas[questao] = (melhorIdx >= 0 && maiorEscurecimento > 8)
+          ? letras[melhorIdx]
+          : letras[0];
+      });
+
       return respostas;
     }
 
-    window.tirarFotoDaCamera = function() {
-      const video = document.getElementById('video-webcam');
+    window.capturarFotoGabaritoAgora = function() {
+      const video = document.getElementById('video-foto-gabarito');
       const canvas = document.getElementById('canvas-webcam');
 
-      if (!videoStream || video.readyState < 2) {
-        return alert("Ligue a câmera primeiro ou use a opção 'Escolher / Tirar Foto (Arquivo)'.");
+      if (!videoStreamFoto || video.readyState < 2) {
+        return alert("Câmera de foto não iniciada. Use 'Enviar / Tirar Foto (Galeria/Câmera)' ou permita o acesso à câmera.");
       }
 
       canvas.width = video.videoWidth || 640;
@@ -1151,6 +1320,9 @@
 
       fotoCapturadaDataUrl = canvas.toDataURL('image/jpeg', 0.85);
       respostasLidasTemp = extrairRespostasDaImagemCanvas(canvas, provaAtualCorrecao);
+
+      pararStream(videoStreamFoto);
+      videoStreamFoto = null;
       abrirJanelaConferenciaRespostas();
     };
 
@@ -1158,13 +1330,20 @@
       const file = event.target.files && event.target.files[0];
       if (!file) return;
 
+      if (!provaAtualCorrecao && alunoDetectadoTemp) {
+        provaAtualCorrecao = window.provasSalvas.find(p => p.id === alunoDetectadoTemp.provaId);
+      }
+      if (!provaAtualCorrecao) {
+        return alert("Identifique o aluno via QR Code antes de enviar a foto.");
+      }
+
       const reader = new FileReader();
       reader.onload = function(e) {
         const dataUrl = e.target.result;
         const img = new Image();
         img.onload = function() {
           const canvas = document.getElementById('canvas-webcam');
-          const maxDim = 900;
+          const maxDim = 960;
           let w = img.width;
           let h = img.height;
           if (w > maxDim || h > maxDim) {
@@ -1183,6 +1362,9 @@
 
           fotoCapturadaDataUrl = canvas.toDataURL('image/jpeg', 0.82);
           respostasLidasTemp = extrairRespostasDaImagemCanvas(canvas, provaAtualCorrecao);
+
+          pararStream(videoStreamFoto);
+          videoStreamFoto = null;
           abrirJanelaConferenciaRespostas();
         };
         img.src = dataUrl;
@@ -1195,7 +1377,7 @@
       document.getElementById('box-preview-foto-capturada').classList.add('hidden');
       const inputFoto = document.getElementById('input-foto-gabarito');
       if (inputFoto) inputFoto.value = '';
-      await window.prepararCapturaFotoGabarito();
+      await window.abrirJanelaCapturaFoto();
     };
 
     function abrirJanelaConferenciaRespostas() {
@@ -1231,7 +1413,7 @@
       container.innerHTML = html;
 
       document.getElementById('status-leitor-box').innerText =
-        "Foto capturada! Confira as respostas abaixo antes de confirmar a inclusão no sistema.";
+        "Foto analisada! Confira as respostas abaixo antes de confirmar a inclusão no sistema.";
       document.getElementById('modal-ajuste-respostas').classList.remove('hidden');
     }
 
@@ -1276,9 +1458,6 @@
 
       setTimeout(() => {
         prepararLeitorCamera();
-        if (videoStream) {
-          requestAnimationFrame(processarFrameCamera);
-        }
       }, 2500);
     };
 
@@ -1330,7 +1509,7 @@
 
     window.reiniciarLeitor = function() {
       prepararLeitorCamera();
-      if (videoStream) {
+      if (videoStreamQr) {
         requestAnimationFrame(processarFrameCamera);
       }
     };
