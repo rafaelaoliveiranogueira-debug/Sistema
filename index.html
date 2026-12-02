@@ -914,7 +914,6 @@
       const spanNx = Math.max(0.05, maxNx - minNx);
       const spanNy = Math.max(0.05, maxNy - minNy);
 
-      // Mapeia o bloco de questões da folha A4 para a área útil de alinhamento na tela da câmera
       const boxLeft = 0.14;
       const boxWidth = 0.72;
       const boxTop = 0.22;
@@ -932,7 +931,7 @@
       });
 
       const marcadorClass = layout.formato === 'quadrado'
-        ? 'rounded-sm'
+        ? 'rounded-sm w-3 h-3'
         : (layout.formato === 'elipse' ? 'rounded-full w-4 h-2.5' : 'rounded-full w-3 h-3');
 
       let html = `<div class="absolute border border-dashed border-amber-300/70 rounded" style="left:${(boxLeft * 100).toFixed(1)}%; top:${(boxTop * 100).toFixed(1)}%; width:${(boxWidth * 100).toFixed(1)}%; height:${(boxHeight * 100).toFixed(1)}%;"></div>`;
@@ -1110,7 +1109,6 @@
         }
       }
 
-      // Se for código curto de gabarito anterior (ex: Q1|001) ainda não cadastrado
       return { codigoAntigoNaoRegistrado: limpo };
     }
 
