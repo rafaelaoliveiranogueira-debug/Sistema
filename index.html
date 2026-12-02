@@ -49,7 +49,7 @@
         <button onclick="mudarAba('turmas')" id="btn-aba-turmas" class="px-3 py-2 rounded-lg bg-blue-900 text-white whitespace-nowrap">Turmas & Alunos</button>
         <button onclick="mudarAba('provas')" id="btn-aba-provas" class="px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100 whitespace-nowrap">Cadastro de Provas</button>
         <button onclick="mudarAba('gabaritos')" id="btn-aba-gabaritos" class="px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100 whitespace-nowrap">Gerar Gabaritos A4</button>
-        <button onclick="mudarAba('corrigir')" id="btn-aba-corrigir" class="px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100 whitespace-nowrap">Correção por Câmera</button>
+        <button onclick="mudarAba('corrigir')" id="btn-aba-corrigir" class="px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100 whitespace-nowrap">Correção por QR Code</button>
         <button onclick="mudarAba('relatorios')" id="btn-aba-relatorios" class="px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100 whitespace-nowrap">Planilhas & Notas</button>
       </div>
 
@@ -172,17 +172,17 @@
           </div>
           <button id="btn-gerar-pdf-gabaritos" onclick="gerarPdfGabaritosAlunos()" class="w-full bg-emerald-700 text-white p-2.5 rounded-lg text-sm font-semibold hover:bg-emerald-800 transition">Baixar PDF de Gabaritos por Aluno (Pronto para Impressão)</button>
           <div id="status-geracao-pdf" class="text-xs text-center font-medium text-blue-900 hidden"></div>
-          <p class="text-[11px] text-gray-500 text-center">Cada folha sai com cabeçalho da Escola Estadual São Tomaz de Aquino, nome do aluno, turma, QR code exclusivo, marcas de alinhamento nos cantos e espaçamento de 2 cm abaixo do QR code.</p>
+          <p class="text-[11px] text-gray-500 text-center">Cada folha sai com cabeçalho da Escola Estadual São Tomaz de Aquino, nome do aluno, turma, QR code exclusivo e espaçamento de 2 cm abaixo do QR code.</p>
         </div>
         <!-- Container oculto temporário para gerar QR codes -->
         <div id="qr-temp-render" style="position:fixed; left:-9999px; top:-9999px; width:120px; height:120px;"></div>
       </div>
 
-      <!-- SEÇÃO 4: CORREÇÃO POR CÂMERA -->
+      <!-- SEÇÃO 4: CORREÇÃO POR QR CODE + GRADE INTERATIVA -->
       <div id="secao-corrigir" class="hidden space-y-4">
         <div class="bg-white p-4 rounded-xl shadow space-y-3">
-          <h2 class="text-sm font-bold text-blue-900">Correção por Câmera (QR Code + Leitor Óptico + Ajuste Manual)</h2>
-          <p class="text-xs text-gray-600">Aponte a câmera para o QR Code da folha (incluindo folhas impressas anteriormente) para identificar ou vincular o aluno e a prova conforme o formato do PDF impresso, e depois posicione o gabarito no leitor.</p>
+          <h2 class="text-sm font-bold text-blue-900">Correção por QR Code + Marcação na Grade da Prova</h2>
+          <p class="text-xs text-gray-600">Aponte a câmera para o QR Code da folha (incluindo folhas impressas anteriormente) para identificar ou vincular o aluno e a prova, e depois marque as respostas do gabarito na grade no formato exato da folha impressa.</p>
           
           <div id="status-leitor-box" class="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs font-semibold text-blue-900 text-center">
             Aguardando leitura do QR Code do aluno...
@@ -209,25 +209,34 @@
             <p class="text-xs font-bold text-amber-900">Aluno Identificado via QR Code:</p>
             <p id="txt-aluno-confirmado" class="text-sm font-bold text-gray-800"></p>
             <p id="txt-prova-confirmada" class="text-xs text-gray-600"></p>
-            <button onclick="iniciarLeituraRespostasCamera()" class="w-full bg-amber-600 text-white p-2 rounded text-xs font-bold">Confirmar Aluno e Fazer Leitura Óptica</button>
+            <button onclick="abrirGradeMarcacaoGabarito()" class="w-full bg-amber-600 text-white p-2 rounded text-xs font-bold">Confirmar Aluno e Abrir Grade do Gabarito</button>
             <button onclick="reiniciarLeitor()" class="w-full bg-gray-300 text-gray-700 p-1.5 rounded text-xs">Cancelar / Ler Outro</button>
           </div>
 
-          <!-- Janela de Revisão e Ajuste Manual de Respostas -->
+          <!-- Grade Interativa de Marcação no Formato Exato da Prova -->
           <div id="modal-ajuste-respostas" class="hidden border border-blue-300 bg-blue-50 p-3 rounded-lg space-y-3">
-            <p class="text-xs font-bold text-blue-900">Revisão e Ajuste Manual do Gabarito do Aluno:</p>
-            <p class="text-[11px] text-gray-600">Se houver rasura ou marcação dupla, ajuste a resposta correta abaixo antes de salvar:</p>
-            <div id="container-ajuste-questoes" class="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-40 overflow-y-auto bg-white p-2 border rounded"></div>
-            <button onclick="salvarNotaAjustadaFinal()" class="w-full bg-emerald-700 text-white p-2 rounded text-xs font-bold">Confirmar Nota e Salvar no Sistema</button>
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <p id="txt-cabecalho-grade-prova" class="text-xs font-bold text-blue-900">Marcação do Gabarito do Aluno:</p>
+                <p class="text-[11px] text-gray-600">Toque na alternativa marcada pelo aluno em cada questão conforme a folha impressa (ou clique novamente para limpar):</p>
+              </div>
+              <span id="txt-resumo-grade-parcial" class="text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded">Marcadas: 0</span>
+            </div>
+            <div id="container-ajuste-questoes" class="grid grid-cols-1 gap-2 max-h-80 overflow-y-auto bg-white p-3 border rounded"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button onclick="salvarNotaAjustadaFinal()" class="w-full bg-emerald-700 text-white p-2 rounded text-xs font-bold">Confirmar Nota e Salvar no Sistema</button>
+              <button onclick="reiniciarLeitor()" class="w-full bg-gray-200 text-gray-700 p-2 rounded text-xs font-semibold">Cancelar / Ler Outro QR Code</button>
+            </div>
           </div>
 
-          <div class="relative rounded-lg overflow-hidden border bg-black aspect-video flex items-center justify-center">
-            <video id="video-webcam" class="w-full h-full object-cover" autoplay playsinline muted></video>
-            <canvas id="canvas-webcam" class="hidden"></canvas>
-            <div id="scanner-laser" class="absolute inset-0 border-2 border-red-500 opacity-40 pointer-events-none"></div>
+          <div id="area-camera-qr" class="space-y-2">
+            <div class="relative rounded-lg overflow-hidden border bg-black aspect-video flex items-center justify-center">
+              <video id="video-webcam" class="w-full h-full object-cover" autoplay playsinline muted></video>
+              <canvas id="canvas-webcam" class="hidden"></canvas>
+              <div id="scanner-laser" class="absolute inset-0 border-2 border-red-500 opacity-40 pointer-events-none"></div>
+            </div>
+            <button id="btn-ligar-camera" onclick="ligarCameraLeitor()" class="w-full bg-blue-900 text-white p-2 rounded-lg text-sm font-semibold">Ligar Câmera para Ler QR Code</button>
           </div>
-
-          <button id="btn-ligar-camera" onclick="ligarCameraLeitor()" class="w-full bg-blue-900 text-white p-2 rounded-lg text-sm font-semibold">Ligar Câmera para Leitura</button>
         </div>
       </div>
 
@@ -292,7 +301,7 @@
     let alunoDetectadoTemp = null;
     let provaAtualCorrecao = null;
     let respostasLidasTemp = {};
-    let leitorRespostasTimer = null;
+    let leitorRetornoTimer = null;
 
     auth.onAuthStateChanged((user) => {
       if (user) {
@@ -710,43 +719,29 @@
       return prova;
     }
 
-    function desenharMarcasAlinhamentoPdf(doc, startY, qts, colunas, opcoes) {
+    // Verifica e retorna o mapa de posições (xMm, yMm, coluna) de cada questão no PDF A4 gerado
+    function calcularMapaQuestoesPdf(qts, colunas) {
+      const mapa = {};
+      let startY = 60;
+      let colX = 14;
+      let colIdx = 0;
       const espacoColuna = colunas === 2 ? 95 : 180;
-      const ultimaColunaX = colunas === 2 ? 14 + espacoColuna : 14;
-      const larguraOpcoes = opcoes * 16;
-      const xEsq = 10;
-      const xDir = Math.min(198, ultimaColunaX + 10 + larguraOpcoes);
-
-      let yAtual = startY;
-      let colAtual = 0;
-      let maxY = startY;
 
       for (let i = 1; i <= qts; i++) {
-        if (yAtual > 255) {
-          yAtual = startY;
-          colAtual++;
+        if (startY > 255) {
+          startY = 60;
+          colX += espacoColuna;
+          colIdx++;
         }
-        if (colAtual === 0) {
-          maxY = Math.max(maxY, yAtual);
-        }
-        yAtual += 7.5;
+        mapa[i] = {
+          numero: i,
+          xMm: colX,
+          yMm: startY,
+          coluna: colIdx + 1
+        };
+        startY += 7.5;
       }
-
-      const yTop = startY - 5;
-      const yBot = maxY + 3;
-      const cantos = [
-        [xEsq, yTop],
-        [xDir, yTop],
-        [xEsq, yBot],
-        [xDir, yBot]
-      ];
-
-      doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(0.5);
-      cantos.forEach(([cx, cy]) => {
-        doc.line(cx - 2.5, cy, cx + 2.5, cy);
-        doc.line(cx, cy - 2.5, cx, cy + 2.5);
-      });
+      return mapa;
     }
 
     window.gerarPdfGabaritosAlunos = async function() {
@@ -787,6 +782,7 @@
         const opcoes = layout.opcoes;
         const colunas = layout.colunas;
         const formato = layout.formato;
+        const posicoesPdf = calcularMapaQuestoesPdf(qts, colunas);
 
         window.mapaQrGerado = window.mapaQrGerado || {};
 
@@ -823,18 +819,11 @@
             doc.addImage(qrDataUrl, 'PNG', 165, 10, 30, 30);
           }
 
-          let startY = 60;
-          let colX = 14;
-          const espacoColuna = colunas === 2 ? 95 : 180;
-
-          desenharMarcasAlinhamentoPdf(doc, startY, qts, colunas, opcoes);
-
           doc.setFontSize(9);
           for(let i = 1; i <= qts; i++) {
-            if(startY > 255) { 
-              startY = 60; 
-              colX += espacoColuna; 
-            }
+            const pos = posicoesPdf[i];
+            const colX = pos.xMm;
+            const startY = pos.yMm;
             
             doc.setFont("helvetica", "bold");
             doc.text(`${i}.`, colX, startY);
@@ -853,8 +842,6 @@
               doc.text(letras[o], posX + 6, startY);
               posX += 16;
             }
-
-            startY += 7.5;
           }
 
           doc.line(14, 275, 100, 275);
@@ -878,22 +865,24 @@
       }
     };
 
-    function limparTimerLeitorRespostas() {
-      if (leitorRespostasTimer) {
-        clearTimeout(leitorRespostasTimer);
-        leitorRespostasTimer = null;
+    function limparTimerRetorno() {
+      if (leitorRetornoTimer) {
+        clearTimeout(leitorRetornoTimer);
+        leitorRetornoTimer = null;
       }
     }
 
     function prepararLeitorCamera() {
-      limparTimerLeitorRespostas();
+      limparTimerRetorno();
       modoLeitura = 'qrcode';
       codigoQrPendenteVinculo = null;
       provaAtualCorrecao = null;
+      respostasLidasTemp = {};
       document.getElementById('status-leitor-box').innerText = "Aguardando leitura do QR Code do aluno...";
       document.getElementById('modal-vincular-qr-antigo').classList.add('hidden');
       document.getElementById('modal-confirmacao-aluno').classList.add('hidden');
       document.getElementById('modal-ajuste-respostas').classList.add('hidden');
+      document.getElementById('area-camera-qr').classList.remove('hidden');
     }
 
     window.ligarCameraLeitor = async function() {
@@ -910,7 +899,7 @@
     };
 
     function pararCamera() {
-      limparTimerLeitorRespostas();
+      limparTimerRetorno();
       if(videoStream) {
         videoStream.getTracks().forEach(t => t.stop());
         videoStream = null;
@@ -996,7 +985,7 @@
       modoLeitura = 'confirmando';
       document.getElementById('status-leitor-box').innerText = "Aluno e prova vinculados! Confirme abaixo.";
       document.getElementById('txt-aluno-confirmado').innerText = `Aluno: ${aluno.nome} (${aluno.turma})`;
-      document.getElementById('txt-prova-confirmada').innerText = `Prova: ${prova.nome} • Formato: ${layoutProva.colunas} col / ${layoutProva.qts}q (${layoutProva.opcoes} opções)`;
+      document.getElementById('txt-prova-confirmada').innerText = `Prova: ${prova.nome} • Formato do PDF: ${layoutProva.colunas} col / ${layoutProva.qts} questões (${layoutProva.opcoes} opções)`;
       document.getElementById('modal-confirmacao-aluno').classList.remove('hidden');
     };
 
@@ -1092,7 +1081,7 @@
             modoLeitura = 'confirmando';
             document.getElementById('status-leitor-box').innerText = "QR Code lido com sucesso! Confirme abaixo.";
             document.getElementById('txt-aluno-confirmado').innerText = `Aluno: ${alunoDetectadoTemp.alunoNome} (${alunoDetectadoTemp.turma})`;
-            document.getElementById('txt-prova-confirmada').innerText = `Prova: ${alunoDetectadoTemp.provaNome} • Formato: ${layoutProva.colunas} col / ${layoutProva.qts}q (${layoutProva.opcoes} opções)`;
+            document.getElementById('txt-prova-confirmada').innerText = `Prova: ${alunoDetectadoTemp.provaNome} • Formato do PDF: ${layoutProva.colunas} col / ${layoutProva.qts} questões (${layoutProva.opcoes} opções)`;
             document.getElementById('modal-confirmacao-aluno').classList.remove('hidden');
             return;
           }
@@ -1103,242 +1092,82 @@
       }
     }
 
-    function calcularPosicaoQuestaoNoPdf(numeroQuestao, layout) {
-      const qts = layout.qts;
-      const colunas = layout.colunas;
-      const startY = 60;
-      const stepY = 7.5;
-      const maxLinhasPorColuna = Math.max(1, Math.floor((255 - startY) / stepY) + 1);
+    function atualizarContadorMarcacoes() {
+      const totalMarcadas = Object.values(respostasLidasTemp).filter(Boolean).length;
+      const totalQuestoes = provaAtualCorrecao ? provaAtualCorrecao.qts : 0;
+      const el = document.getElementById('txt-resumo-grade-parcial');
+      if (el) {
+        el.innerText = `Marcadas: ${totalMarcadas}/${totalQuestoes}`;
+      }
+    }
 
-      let colIdx = 0;
-      let linhaIdx = numeroQuestao - 1;
-
-      if (colunas === 2) {
-        const linhasTotais = Math.min(qts, maxLinhasPorColuna * 2);
-        const metade = Math.ceil(linhasTotais / 2);
-        if (numeroQuestao <= metade) {
-          colIdx = 0;
-          linhaIdx = numeroQuestao - 1;
-        } else {
-          colIdx = 1;
-          linhaIdx = numeroQuestao - 1 - metade;
-        }
+    window.selecionarRespostaGrade = function(numeroQuestao, letra) {
+      if (respostasLidasTemp[numeroQuestao] === letra) {
+        delete respostasLidasTemp[numeroQuestao];
       } else {
-        colIdx = Math.floor((numeroQuestao - 1) / maxLinhasPorColuna);
-        linhaIdx = (numeroQuestao - 1) % maxLinhasPorColuna;
+        respostasLidasTemp[numeroQuestao] = letra;
       }
-
-      const linhasColuna = colunas === 2
-        ? (colIdx === 0 ? Math.ceil(Math.min(qts, maxLinhasPorColuna * 2) / 2) : Math.floor(Math.min(qts, maxLinhasPorColuna * 2) / 2))
-        : Math.min(qts, maxLinhasPorColuna);
-
-      return {
-        colIdx,
-        linhaIdx,
-        totalColunas: Math.max(1, colunas),
-        linhasColuna: Math.max(1, linhasColuna)
-      };
-    }
-
-    function detectarLimitesGradeNaImagem(ctx, w, h) {
-      const amostrasPapel = [];
-      for (let sy = 2; sy <= 8; sy += 2) {
-        for (let sx = 2; sx <= 8; sx += 2) {
-          const px = Math.min(w - 1, Math.floor((w * sx) / 10));
-          const py = Math.min(h - 1, Math.floor((h * sy) / 10));
-          const d = ctx.getImageData(px, py, 1, 1).data;
-          amostrasPapel.push(0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2]);
-        }
-      }
-      amostrasPapel.sort((a, b) => a - b);
-      const lumFundo = amostrasPapel[Math.floor(amostrasPapel.length * 0.75)] || 230;
-      const limiarEscuro = Math.min(180, lumFundo - 55);
-
-      const passosX = 48;
-      const passosY = 48;
-      const perfilX = new Array(passosX).fill(0);
-      const perfilY = new Array(passosY).fill(0);
-
-      const yBuscaIni = Math.floor(h * 0.18);
-      const yBuscaFim = Math.floor(h * 0.90);
-      const xBuscaIni = Math.floor(w * 0.06);
-      const xBuscaFim = Math.floor(w * 0.94);
-
-      const passoPx = Math.max(2, Math.floor(Math.min(w, h) / 140));
-      const data = ctx.getImageData(0, 0, w, h).data;
-
-      for (let y = yBuscaIni; y < yBuscaFim; y += passoPx) {
-        const idxY = Math.min(passosY - 1, Math.floor(((y - yBuscaIni) / Math.max(1, yBuscaFim - yBuscaIni)) * passosY));
-        for (let x = xBuscaIni; x < xBuscaFim; x += passoPx) {
-          const p = (y * w + x) * 4;
-          const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
-          if (lum < limiarEscuro) {
-            const idxX = Math.min(passosX - 1, Math.floor(((x - xBuscaIni) / Math.max(1, xBuscaFim - xBuscaIni)) * passosX));
-            perfilX[idxX]++;
-            perfilY[idxY]++;
-          }
-        }
-      }
-
-      const maxX = Math.max(1, ...perfilX);
-      const maxY = Math.max(1, ...perfilY);
-      const corteX = maxX * 0.18;
-      const corteY = maxY * 0.18;
-
-      let primeiroX = perfilX.findIndex(v => v >= corteX);
-      let ultimoX = -1;
-      for (let i = perfilX.length - 1; i >= 0; i--) {
-        if (perfilX[i] >= corteX) { ultimoX = i; break; }
-      }
-
-      let primeiroY = perfilY.findIndex(v => v >= corteY);
-      let ultimoY = -1;
-      for (let i = perfilY.length - 1; i >= 0; i--) {
-        if (perfilY[i] >= corteY) { ultimoY = i; break; }
-      }
-
-      const x0 = primeiroX >= 0
-        ? xBuscaIni + Math.floor((primeiroX / passosX) * (xBuscaFim - xBuscaIni))
-        : Math.floor(w * 0.10);
-      const x1 = ultimoX >= 0
-        ? xBuscaIni + Math.ceil(((ultimoX + 1) / passosX) * (xBuscaFim - xBuscaIni))
-        : Math.floor(w * 0.90);
-      const y0 = primeiroY >= 0
-        ? yBuscaIni + Math.floor((primeiroY / passosY) * (yBuscaFim - yBuscaIni))
-        : Math.floor(h * 0.24);
-      const y1 = ultimoY >= 0
-        ? yBuscaIni + Math.ceil(((ultimoY + 1) / passosY) * (yBuscaFim - yBuscaIni))
-        : Math.floor(h * 0.88);
-
-      return {
-        lumFundo,
-        x0: Math.max(0, x0),
-        x1: Math.min(w, Math.max(x0 + 30, x1)),
-        y0: Math.max(0, y0),
-        y1: Math.min(h, Math.max(y0 + 30, y1))
-      };
-    }
-
-    function medirEscurecimentoCelula(ctx, w, h, cx, cy, rx, ry, lumFundo) {
-      const x0 = Math.max(0, Math.floor(cx - rx));
-      const y0 = Math.max(0, Math.floor(cy - ry));
-      const x1 = Math.min(w, Math.ceil(cx + rx));
-      const y1 = Math.min(h, Math.ceil(cy + ry));
-      const rw = x1 - x0;
-      const rh = y1 - y0;
-      if (rw <= 0 || rh <= 0) return 0;
-
-      const data = ctx.getImageData(x0, y0, rw, rh).data;
-      let soma = 0;
-      let cont = 0;
-      const inc = Math.max(1, Math.floor((rw * rh) / 64));
-
-      for (let i = 0; i < rw * rh; i += inc) {
-        const p = i * 4;
-        const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
-        soma += Math.max(0, lumFundo - lum);
-        cont++;
-      }
-      return cont > 0 ? soma / cont : 0;
-    }
-
-    function lerMarcacoesPeloLeitor(prova) {
-      const respostas = {};
-      const letras = ['A', 'B', 'C', 'D', 'E'];
-      const layout = extrairFormatoProva(prova);
-      const qts = layout.qts;
-      const opcoes = layout.opcoes;
-      const video = document.getElementById('video-webcam');
-      const canvas = document.getElementById('canvas-webcam');
-
-      if (video && videoStream && video.readyState >= 2) {
-        const w = video.videoWidth || 640;
-        const h = video.videoHeight || 480;
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(video, 0, 0, w, h);
-
-        const grade = detectarLimitesGradeNaImagem(ctx, w, h);
-        const areaW = Math.max(24, grade.x1 - grade.x0);
-        const areaH = Math.max(24, grade.y1 - grade.y0);
-
-        for (let i = 1; i <= qts; i++) {
-          const pos = calcularPosicaoQuestaoNoPdf(i, layout);
-          const colW = areaW / pos.totalColunas;
-          const optsX0 = grade.x0 + pos.colIdx * colW + colW * 0.24;
-          const optsW = colW * 0.72;
-          const cy = grade.y0 + ((pos.linhaIdx + 0.5) / pos.linhasColuna) * areaH;
-          const rx = Math.max(2.5, (optsW / opcoes) * 0.26);
-          const ry = Math.max(2.5, (areaH / pos.linhasColuna) * 0.26);
-
-          const scores = [];
-          for (let o = 0; o < opcoes; o++) {
-            const cx = optsX0 + ((o + 0.5) / opcoes) * optsW;
-            const escCentro = medirEscurecimentoCelula(ctx, w, h, cx, cy, rx, ry, grade.lumFundo);
-            const escBorda = medirEscurecimentoCelula(ctx, w, h, cx, cy, rx * 1.55, ry * 1.55, grade.lumFundo);
-            const score = escCentro - escBorda * 0.35;
-            scores.push({ letra: letras[o], score, escCentro });
-          }
-
-          scores.sort((a, b) => b.score - a.score || b.escCentro - a.escCentro);
-          respostas[i] = (scores[0] && scores[0].letra) || letras[0];
-        }
-        return respostas;
-      }
-
-      for (let i = 1; i <= qts; i++) {
-        respostas[i] = letras[0];
-      }
-      return respostas;
-    }
-
-    window.iniciarLeituraRespostasCamera = function() {
-      limparTimerLeitorRespostas();
-      const provaBase = resolverProvaDoVinculo(alunoDetectadoTemp) || provaAtualCorrecao;
-      if(!provaBase) return alert("Prova não encontrada no sistema.");
-      provaAtualCorrecao = { ...provaBase, ...extrairFormatoProva(provaBase) };
-
-      modoLeitura = 'respostas';
-      document.getElementById('modal-confirmacao-aluno').classList.add('hidden');
-      document.getElementById('status-leitor-box').innerText = `Lendo gabarito de ${alunoDetectadoTemp.alunoNome} (${provaAtualCorrecao.colunas} col / ${provaAtualCorrecao.qts}q)... Posicione a folha.`;
-      
-      leitorRespostasTimer = setTimeout(() => {
-        abrirModalAjusteRespostas();
-      }, 2000);
+      renderizarGradeMarcacaoGabarito();
     };
 
-    function abrirModalAjusteRespostas() {
+    function renderizarGradeMarcacaoGabarito() {
+      const layout = extrairFormatoProva(provaAtualCorrecao);
+      const qts = layout.qts;
+      const opcoes = layout.opcoes;
+      const colunas = layout.colunas;
+      const letras = ['A', 'B', 'C', 'D', 'E'].slice(0, opcoes);
+      const mapaPdf = calcularMapaQuestoesPdf(qts, colunas);
+
+      const container = document.getElementById('container-ajuste-questoes');
+      container.style.display = 'grid';
+      container.style.gridTemplateColumns = colunas === 2 ? 'repeat(2, minmax(0, 1fr))' : '1fr';
+
+      let html = '';
+      for (let i = 1; i <= qts; i++) {
+        const marcada = respostasLidasTemp[i] || '';
+        const infoPos = mapaPdf[i];
+        html += `<div class="flex items-center justify-between gap-2 p-2 rounded border bg-gray-50">
+          <span class="text-xs font-bold text-gray-800 whitespace-nowrap" title="Posição no PDF: Col ${infoPos.coluna}, Y ${infoPos.yMm}mm">Q.${i}</span>
+          <div class="flex gap-1">`;
+
+        letras.forEach((letra) => {
+          const ativa = marcada === letra;
+          const classeBotao = ativa
+            ? 'bg-blue-900 text-white border-blue-900 font-bold'
+            : 'bg-white text-gray-700 border-gray-300 hover:bg-blue-50';
+          html += `<button type="button" onclick="selecionarRespostaGrade(${i}, '${letra}')" class="w-7 h-7 rounded-full border text-xs transition ${classeBotao}">${letra}</button>`;
+        });
+
+        html += `</div></div>`;
+      }
+
+      container.innerHTML = html;
+      atualizarContadorMarcacoes();
+    }
+
+    window.abrirGradeMarcacaoGabarito = function() {
+      limparTimerRetorno();
       const provaBase = resolverProvaDoVinculo(alunoDetectadoTemp) || provaAtualCorrecao;
       if(!provaBase) return alert("Prova não encontrada no sistema.");
       provaAtualCorrecao = { ...provaBase, ...extrairFormatoProva(provaBase) };
 
-      respostasLidasTemp = lerMarcacoesPeloLeitor(provaAtualCorrecao);
-      let letras = ['A', 'B', 'C', 'D', 'E'];
+      respostasLidasTemp = {};
+      modoLeitura = 'marcando';
+      pararCamera();
 
-      const container = document.getElementById('container-ajuste-questoes');
-      let html = '';
-      for(let i=1; i<=provaAtualCorrecao.qts; i++) {
-        html += `<div class="flex flex-col"><span class="text-[10px] font-bold">Q.${i}</span><select id="resp-ajuste-${i}" class="border rounded p-1 text-xs" onchange="respostasLidasTemp[${i}]=this.value">`;
-        for(let o=0; o<provaAtualCorrecao.opcoes; o++) {
-          let sel = respostasLidasTemp[i] === letras[o] ? 'selected' : '';
-          html += `<option value="${letras[o]}" ${sel}>${letras[o]}</option>`;
-        }
-        html += `</select></div>`;
-      }
-      container.innerHTML = html;
-      document.getElementById('status-leitor-box').innerText = "Leitura concluída. Confira ou ajuste o gabarito abaixo:";
+      document.getElementById('modal-confirmacao-aluno').classList.add('hidden');
+      document.getElementById('area-camera-qr').classList.add('hidden');
+      document.getElementById('txt-cabecalho-grade-prova').innerText = `Gabarito de ${alunoDetectadoTemp.alunoNome} — ${provaAtualCorrecao.nome} (${provaAtualCorrecao.colunas} col / ${provaAtualCorrecao.qts}q)`;
+      document.getElementById('status-leitor-box').innerText = `Marque as respostas da folha impressa (${provaAtualCorrecao.colunas} coluna(s), ${provaAtualCorrecao.qts} questões) e clique em Confirmar Nota.`;
+      renderizarGradeMarcacaoGabarito();
       document.getElementById('modal-ajuste-respostas').classList.remove('hidden');
-    }
+    };
 
     window.salvarNotaAjustadaFinal = async function() {
       let acertos = 0;
       const gabaritoOficial = provaAtualCorrecao.gabarito || {};
       for(let i=1; i<=provaAtualCorrecao.qts; i++) {
-        const selectEl = document.getElementById(`resp-ajuste-${i}`);
-        const marcada = selectEl ? selectEl.value : respostasLidasTemp[i];
-        respostasLidasTemp[i] = marcada;
-        if(marcada === gabaritoOficial[i]) {
+        if(respostasLidasTemp[i] && respostasLidasTemp[i] === gabaritoOficial[i]) {
           acertos++;
         }
       }
@@ -1354,7 +1183,7 @@
         acertos: acertos,
         total: provaAtualCorrecao.qts,
         nota: notaCalculada.toFixed(2),
-        respostas: respostasLidasTemp,
+        respostas: { ...respostasLidasTemp },
         layoutProva: extrairFormatoProva(provaAtualCorrecao)
       };
 
@@ -1362,17 +1191,19 @@
       window.resultadosSalvos.push(novoResultado);
 
       document.getElementById('modal-ajuste-respostas').classList.add('hidden');
-      document.getElementById('status-leitor-box').innerHTML = `<span class="text-emerald-700 font-bold">Salvo com sucesso! Nota de ${alunoDetectadoTemp.alunoNome}: ${notaCalculada.toFixed(2)}</span>`;
+      document.getElementById('area-camera-qr').classList.remove('hidden');
+      document.getElementById('status-leitor-box').innerHTML = `<span class="text-emerald-700 font-bold">Salvo com sucesso! Nota de ${alunoDetectadoTemp.alunoNome}: ${notaCalculada.toFixed(2)} (${acertos}/${provaAtualCorrecao.qts})</span>`;
       
-      leitorRespostasTimer = setTimeout(() => {
+      leitorRetornoTimer = setTimeout(() => {
         prepararLeitorCamera();
-        requestAnimationFrame(processarFrameCamera);
       }, 3000);
     };
 
     window.reiniciarLeitor = function() {
       prepararLeitorCamera();
-      requestAnimationFrame(processarFrameCamera);
+      if (videoStream) {
+        requestAnimationFrame(processarFrameCamera);
+      }
     };
 
     window.atualizarSelectsRelatorios = function() {
