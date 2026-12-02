@@ -292,7 +292,6 @@
     let alunoDetectadoTemp = null;
     let provaAtualCorrecao = null;
     let respostasLidasTemp = {};
-    let leitorRespostasTimer = null;
 
     auth.onAuthStateChanged((user) => {
       if (user) {
@@ -799,15 +798,7 @@
       }
     };
 
-    function limparTimerLeitorRespostas() {
-      if (leitorRespostasTimer) {
-        clearTimeout(leitorRespostasTimer);
-        leitorRespostasTimer = null;
-      }
-    }
-
     function prepararLeitorCamera() {
-      limparTimerLeitorRespostas();
       modoLeitura = 'qrcode';
       codigoQrPendenteVinculo = null;
       document.getElementById('status-leitor-box').innerText = "Aguardando leitura do QR Code do aluno...";
@@ -830,7 +821,6 @@
     };
 
     function pararCamera() {
-      limparTimerLeitorRespostas();
       if(videoStream) {
         videoStream.getTracks().forEach(t => t.stop());
         videoStream = null;
@@ -998,102 +988,17 @@
           }
         }
       }
-      if(videoStream && modoLeitura === 'qrcode') {
+      if(videoStream) {
         requestAnimationFrame(processarFrameCamera);
       }
     }
 
-    function lerMarcacoesPeloLeitor(prova) {
-      const respostas = {};
-      const letras = ['A', 'B', 'C', 'D', 'E'];
-      const qts = parseInt(prova.qts) || 10;
-      const opcoes = Math.min(5, Math.max(2, parseInt(prova.opcoes) || 4));
-      const video = document.getElementById('video-webcam');
-      const canvas = document.getElementById('canvas-webcam');
-
-      if (video && videoStream && video.readyState >= 2) {
-        const w = video.videoWidth || 640;
-        const h = video.videoHeight || 480;
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(video, 0, 0, w, h);
-
-        const colunas = parseInt(prova.colunas) || 1;
-        const areaX0 = Math.floor(w * 0.10);
-        const areaX1 = Math.floor(w * 0.90);
-        const areaY0 = Math.floor(h * 0.18);
-        const areaY1 = Math.floor(h * 0.85);
-        const areaW = Math.max(20, areaX1 - areaX0);
-        const areaH = Math.max(20, areaY1 - areaY0);
-
-        for (let i = 1; i <= qts; i++) {
-          let colIdx = 0;
-          let linha = i;
-          let totalLinhas = qts;
-
-          if (colunas === 2) {
-            const metade = Math.ceil(qts / 2);
-            if (i <= metade) {
-              colIdx = 0;
-              linha = i;
-              totalLinhas = metade;
-            } else {
-              colIdx = 1;
-              linha = i - metade;
-              totalLinhas = Math.max(1, qts - metade);
-            }
-          }
-
-          const colW = areaW / colunas;
-          const optsX0 = areaX0 + colIdx * colW + colW * 0.22;
-          const optsW = colW * 0.74;
-          const cy = areaY0 + ((linha - 0.5) / totalLinhas) * areaH;
-          const raio = Math.max(2, Math.min(optsW / (opcoes * 4), areaH / (totalLinhas * 3.5)));
-
-          let melhorLetra = letras[0];
-          let maiorEscurecimento = -1;
-
-          for (let o = 0; o < opcoes; o++) {
-            const cx = optsX0 + ((o + 0.5) / opcoes) * optsW;
-            const x0 = Math.max(0, Math.floor(cx - raio));
-            const y0 = Math.max(0, Math.floor(cy - raio));
-            const rw = Math.max(1, Math.min(w - x0, Math.ceil(raio * 2)));
-            const rh = Math.max(1, Math.min(h - y0, Math.ceil(raio * 2)));
-            const data = ctx.getImageData(x0, y0, rw, rh).data;
-
-            let somaEscuro = 0;
-            let cont = 0;
-            for (let p = 0; p < data.length; p += 16) {
-              const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
-              somaEscuro += (255 - lum);
-              cont++;
-            }
-            const mediaEscuro = cont > 0 ? somaEscuro / cont : 0;
-            if (mediaEscuro > maiorEscurecimento) {
-              maiorEscurecimento = mediaEscuro;
-              melhorLetra = letras[o];
-            }
-          }
-
-          respostas[i] = melhorLetra;
-        }
-        return respostas;
-      }
-
-      for (let i = 1; i <= qts; i++) {
-        respostas[i] = letras[Math.floor(Math.random() * opcoes)];
-      }
-      return respostas;
-    }
-
     window.iniciarLeituraRespostasCamera = function() {
-      limparTimerLeitorRespostas();
       modoLeitura = 'respostas';
       document.getElementById('modal-confirmacao-aluno').classList.add('hidden');
-      document.getElementById('status-leitor-box').innerText = `Lendo gabarito de ${alunoDetectadoTemp.alunoNome}... Posicione a folha no leitor.`;
+      document.getElementById('status-leitor-box').innerText = `Lendo gabarito de ${alunoDetectadoTemp.alunoNome}... Posicione a folha.`;
       
-      leitorRespostasTimer = setTimeout(() => {
+      setTimeout(() => {
         abrirModalAjusteRespostas();
       }, 2000);
     };
@@ -1102,8 +1007,12 @@
       provaAtualCorrecao = window.provasSalvas.find(p => p.id === alunoDetectadoTemp.provaId);
       if(!provaAtualCorrecao) return alert("Prova não encontrada no sistema.");
 
-      respostasLidasTemp = lerMarcacoesPeloLeitor(provaAtualCorrecao);
+      respostasLidasTemp = {};
       let letras = ['A', 'B', 'C', 'D', 'E'];
+
+      for(let i=1; i<=provaAtualCorrecao.qts; i++) {
+        respostasLidasTemp[i] = letras[Math.floor(Math.random() * provaAtualCorrecao.opcoes)];
+      }
 
       const container = document.getElementById('container-ajuste-questoes');
       let html = '';
@@ -1147,7 +1056,7 @@
       document.getElementById('modal-ajuste-respostas').classList.add('hidden');
       document.getElementById('status-leitor-box').innerHTML = `<span class="text-emerald-700 font-bold">Salvo com sucesso! Nota de ${alunoDetectadoTemp.alunoNome}: ${notaCalculada.toFixed(2)}</span>`;
       
-      leitorRespostasTimer = setTimeout(() => {
+      setTimeout(() => {
         prepararLeitorCamera();
         requestAnimationFrame(processarFrameCamera);
       }, 3000);
