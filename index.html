@@ -178,11 +178,11 @@
         <div id="qr-temp-render" style="position:fixed; left:-9999px; top:-9999px; width:120px; height:120px;"></div>
       </div>
 
-      <!-- SEÇÃO 4: CORREÇÃO POR CÂMERA -->
+      <!-- SEÇÃO 4: CORREÇÃO POR CÂMERA (VERTICAL + ÂNCORA EXCLUSIVA NO QR CODE) -->
       <div id="secao-corrigir" class="hidden space-y-4">
         <div class="bg-white p-4 rounded-xl shadow space-y-3">
-          <h2 class="text-sm font-bold text-blue-900">Correção por Câmera (QR Code + Alinhamento de Bolinhas + Leitura)</h2>
-          <p class="text-xs text-gray-600">Aponte a câmera para o QR Code da folha (incluindo folhas impressas anteriormente) para identificar ou vincular o aluno e a prova, alinhe a folha com as bolinhas exibidas na tela e clique em <strong>Ler Marcações Agora</strong>.</p>
+          <h2 class="text-sm font-bold text-blue-900">Correção Automática por QR Code (Vertical)</h2>
+          <p class="text-xs text-gray-600">Aponte a câmera vertical para o <strong>QR Code</strong> da folha. A posição exata do QR code serve como única âncora para ler automaticamente todas as marcações de acordo com o PDF gerado da prova.</p>
           
           <div id="status-leitor-box" class="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs font-semibold text-blue-900 text-center">
             Aguardando leitura do QR Code do aluno...
@@ -200,7 +200,7 @@
               <label class="block text-[11px] font-semibold text-gray-700 mb-1">Aluno</label>
               <select id="vincular-select-aluno" class="w-full border rounded p-1.5 text-xs bg-white"></select>
             </div>
-            <button onclick="confirmarVinculoQrAntigo()" class="w-full bg-purple-700 text-white p-2 rounded text-xs font-bold">Vincular Aluno/Prova e Continuar</button>
+            <button onclick="confirmarVinculoQrAntigo()" class="w-full bg-purple-700 text-white p-2 rounded text-xs font-bold">Vincular Aluno/Prova e Ler Automaticamente</button>
             <button onclick="reiniciarLeitor()" class="w-full bg-gray-300 text-gray-700 p-1.5 rounded text-xs">Cancelar / Ler Outro</button>
           </div>
 
@@ -209,32 +209,28 @@
             <p class="text-xs font-bold text-amber-900">Aluno Identificado via QR Code:</p>
             <p id="txt-aluno-confirmado" class="text-sm font-bold text-gray-800"></p>
             <p id="txt-prova-confirmada" class="text-xs text-gray-600"></p>
-            <button onclick="iniciarLeituraRespostasCamera()" class="w-full bg-amber-600 text-white p-2 rounded text-xs font-bold">Confirmar Aluno e Mostrar Bolinhas do Gabarito</button>
+            <button onclick="confirmarAlunoELerAutomaticamente()" class="w-full bg-amber-600 text-white p-2 rounded text-xs font-bold">Confirmar e Ler Marcações Automaticamente</button>
             <button onclick="reiniciarLeitor()" class="w-full bg-gray-300 text-gray-700 p-1.5 rounded text-xs">Cancelar / Ler Outro</button>
           </div>
 
-          <!-- Janela de Revisão e Ajuste Manual de Respostas -->
+          <!-- Janela de Revisão e Ajuste das Marcações Lidas -->
           <div id="modal-ajuste-respostas" class="hidden border border-blue-300 bg-blue-50 p-3 rounded-lg space-y-3">
-            <p class="text-xs font-bold text-blue-900">Revisão e Ajuste das Marcações Lidas:</p>
-            <p class="text-[11px] text-gray-600">Confira as marcações lidas a partir das bolinhas alinhadas na tela e ajuste se necessário antes de salvar:</p>
+            <p class="text-xs font-bold text-blue-900">Marcações Lidas Automaticamente (Conferência / Ajuste):</p>
+            <p class="text-[11px] text-gray-600">Confira as respostas lidas automaticamente a partir da posição do QR code e do PDF da prova; ajuste se necessário antes de salvar:</p>
             <div id="container-ajuste-questoes" class="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-40 overflow-y-auto bg-white p-2 border rounded"></div>
             <button onclick="salvarNotaAjustadaFinal()" class="w-full bg-emerald-700 text-white p-2 rounded text-xs font-bold">Confirmar Nota e Salvar no Sistema</button>
           </div>
 
-          <!-- Área da Câmera com Sobreposição das Bolinhas do Gabarito -->
-          <div class="relative rounded-lg overflow-hidden border bg-black aspect-video flex items-center justify-center">
-            <video id="video-webcam" class="w-full h-full object-cover" autoplay playsinline muted></video>
-            <canvas id="canvas-webcam" class="hidden"></canvas>
-            <div id="overlay-bolinhas-gabarito" class="hidden absolute inset-0 pointer-events-none"></div>
-            <div id="scanner-laser" class="absolute inset-0 border-2 border-red-500 opacity-40 pointer-events-none"></div>
+          <!-- Área da Câmera na Vertical (Sem Sobreposição de Bolinhas) -->
+          <div class="max-w-sm mx-auto w-full">
+            <div class="relative rounded-lg overflow-hidden border bg-black aspect-[3/4] flex items-center justify-center">
+              <video id="video-webcam" class="w-full h-full object-cover" autoplay playsinline muted></video>
+              <canvas id="canvas-webcam" class="hidden"></canvas>
+              <div id="scanner-laser" class="absolute inset-0 border-2 border-red-500 opacity-40 pointer-events-none"></div>
+            </div>
           </div>
 
-          <div id="controles-leitura-marcacoes" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button id="btn-ler-marcacoes-agora" onclick="executarLeituraMarcacoesAgora()" class="w-full bg-emerald-700 text-white p-2.5 rounded-lg text-sm font-bold hover:bg-emerald-800 transition">Ler Marcações Agora</button>
-            <button onclick="reiniciarLeitor()" class="w-full bg-gray-200 text-gray-800 p-2.5 rounded-lg text-sm font-semibold hover:bg-gray-300 transition">Cancelar / Ler Outro QR Code</button>
-          </div>
-
-          <button id="btn-ligar-camera" onclick="ligarCameraLeitor()" class="w-full bg-blue-900 text-white p-2 rounded-lg text-sm font-semibold">Ligar Câmera para Leitura</button>
+          <button id="btn-ligar-camera" onclick="ligarCameraLeitor()" class="w-full bg-blue-900 text-white p-2 rounded-lg text-sm font-semibold">Ligar Câmera Vertical</button>
         </div>
       </div>
 
@@ -283,6 +279,25 @@
       appId: "1:368037327036:web:107e098372442a8e9060b9"
     };
 
+    // Parâmetros geométricos exatos do PDF A4 gerado para impressão
+    const PDF_LAYOUT_A4 = {
+      pageW: 210,
+      pageH: 297,
+      qrX: 165,
+      qrY: 10,
+      qrSize: 30,
+      startY: 60,
+      startX: 14,
+      stepY: 7.5,
+      maxY: 255,
+      colStep2: 95,
+      colStep1: 180,
+      optionOffsetX: 10,
+      optionStepX: 16,
+      markerCenterOffsetX: 1.5,
+      markerCenterOffsetY: -1.2
+    };
+
     firebase.initializeApp(firebaseConfig);
     const auth = firebase.auth();
     const db = firebase.firestore();
@@ -299,7 +314,7 @@
     let alunoDetectadoTemp = null;
     let provaAtualCorrecao = null;
     let respostasLidasTemp = {};
-    let pontosAlvoOverlay = [];
+    let ancoragemQrExata = null; // { cx, cy, size, angleRad, frameW, frameH }
     let leitorRetornoTimer = null;
 
     auth.onAuthStateChanged((user) => {
@@ -718,42 +733,94 @@
       return prova;
     }
 
-    // Calcula as coordenadas normalizadas (0..1) na folha A4 de cada alternativa de cada questão conforme o PDF gerado
-    function calcularCoordenadasPdfNormalizadas(layout) {
+    // Calcula os offsets em mm de cada alternativa em relação ao centro do QR code no PDF A4 gerado
+    function calcularOffsetsRelativosAoQrPdf(layout) {
       const qts = layout.qts;
       const opcoes = layout.opcoes;
       const colunas = layout.colunas;
       const letras = ['A', 'B', 'C', 'D', 'E'];
-      const pageW = 210;
-      const pageH = 297;
-      const espacoColuna = colunas === 2 ? 95 : 180;
+      const espacoColuna = colunas === 2 ? PDF_LAYOUT_A4.colStep2 : PDF_LAYOUT_A4.colStep1;
 
-      let startY = 60;
-      let colX = 14;
-      const pontos = [];
+      const qrCenterXMm = PDF_LAYOUT_A4.qrX + (PDF_LAYOUT_A4.qrSize / 2);
+      const qrCenterYMm = PDF_LAYOUT_A4.qrY + (PDF_LAYOUT_A4.qrSize / 2);
+
+      let startY = PDF_LAYOUT_A4.startY;
+      let colX = PDF_LAYOUT_A4.startX;
+      const offsets = [];
 
       for (let i = 1; i <= qts; i++) {
-        if (startY > 255) {
-          startY = 60;
+        if (startY > PDF_LAYOUT_A4.maxY) {
+          startY = PDF_LAYOUT_A4.startY;
           colX += espacoColuna;
         }
-        const yCentroMm = startY - 1.2;
-        let posX = colX + 10;
+        const yCentroMm = startY + PDF_LAYOUT_A4.markerCenterOffsetY;
+        let posX = colX + PDF_LAYOUT_A4.optionOffsetX;
 
         for (let o = 0; o < opcoes; o++) {
-          const xCentroMm = posX + 1.5;
-          pontos.push({
+          const xCentroMm = posX + PDF_LAYOUT_A4.markerCenterOffsetX;
+          offsets.push({
             questao: i,
             letra: letras[o],
-            nx: xCentroMm / pageW,
-            ny: yCentroMm / pageH
+            dxMm: xCentroMm - qrCenterXMm,
+            dyMm: yCentroMm - qrCenterYMm
           });
-          posX += 16;
+          posX += PDF_LAYOUT_A4.optionStepX;
         }
-        startY += 7.5;
+        startY += PDF_LAYOUT_A4.stepY;
       }
 
-      return pontos;
+      return offsets;
+    }
+
+    // Extrai centro, tamanho e ângulo do QR code a partir dos cantos detectados pelo jsQR
+    function extrairAncoraExataDoQrCode(code, frameW, frameH) {
+      if (!code || !code.location) return null;
+      const tl = code.location.topLeftCorner;
+      const tr = code.location.topRightCorner;
+      const br = code.location.bottomRightCorner;
+      const bl = code.location.bottomLeftCorner;
+      const pts = [tl, tr, br, bl].filter(Boolean);
+      if (pts.length < 2) return null;
+
+      const cx = pts.reduce((acc, p) => acc + p.x, 0) / pts.length;
+      const cy = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
+
+      let ladoPx = 0;
+      let angleRad = 0;
+      if (tl && tr) {
+        const dx = tr.x - tl.x;
+        const dy = tr.y - tl.y;
+        ladoPx = Math.hypot(dx, dy);
+        angleRad = Math.atan2(dy, dx);
+      } else {
+        const xs = pts.map(p => p.x);
+        const ys = pts.map(p => p.y);
+        ladoPx = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+      }
+
+      if (ladoPx < 8) return null;
+      return { cx, cy, size: ladoPx, angleRad, frameW, frameH };
+    }
+
+    // Calcula coordenadas em pixels na imagem exclusivamente a partir da âncora exata do QR code
+    function calcularCoordenadasNaImagemPelaAncoraQr(layout, ancoraQr) {
+      const offsetsMm = calcularOffsetsRelativosAoQrPdf(layout);
+      const pxPorMm = ancoraQr.size / PDF_LAYOUT_A4.qrSize;
+      const cosA = Math.cos(ancoraQr.angleRad || 0);
+      const sinA = Math.sin(ancoraQr.angleRad || 0);
+
+      return offsetsMm.map((off) => {
+        const rx = off.dxMm * pxPorMm;
+        const ry = off.dyMm * pxPorMm;
+        const x = ancoraQr.cx + (rx * cosA - ry * sinA);
+        const y = ancoraQr.cy + (rx * sinA + ry * cosA);
+        return {
+          questao: off.questao,
+          letra: off.letra,
+          x,
+          y
+        };
+      });
     }
 
     window.gerarPdfGabaritosAlunos = async function() {
@@ -827,17 +894,17 @@
 
           const qrDataUrl = gerarQrCodeSeguroDataUrl(codCurto);
           if(qrDataUrl) {
-            doc.addImage(qrDataUrl, 'PNG', 165, 10, 30, 30);
+            doc.addImage(qrDataUrl, 'PNG', PDF_LAYOUT_A4.qrX, PDF_LAYOUT_A4.qrY, PDF_LAYOUT_A4.qrSize, PDF_LAYOUT_A4.qrSize);
           }
 
-          let startY = 60;
-          let colX = 14;
-          const espacoColuna = colunas === 2 ? 95 : 180;
+          let startY = PDF_LAYOUT_A4.startY;
+          let colX = PDF_LAYOUT_A4.startX;
+          const espacoColuna = colunas === 2 ? PDF_LAYOUT_A4.colStep2 : PDF_LAYOUT_A4.colStep1;
 
           doc.setFontSize(9);
           for(let i = 1; i <= qts; i++) {
-            if(startY > 255) { 
-              startY = 60; 
+            if(startY > PDF_LAYOUT_A4.maxY) { 
+              startY = PDF_LAYOUT_A4.startY; 
               colX += espacoColuna; 
             }
             
@@ -845,7 +912,7 @@
             doc.text(`${i}.`, colX, startY);
             doc.setFont("helvetica", "normal");
 
-            let posX = colX + 10;
+            let posX = colX + PDF_LAYOUT_A4.optionOffsetX;
             for(let o = 0; o < opcoes; o++) {
               if(formato === 'quadrado') {
                 doc.rect(posX, startY - 3, 3.5, 3.5);
@@ -856,10 +923,10 @@
               }
 
               doc.text(letras[o], posX + 6, startY);
-              posX += 16;
+              posX += PDF_LAYOUT_A4.optionStepX;
             }
 
-            startY += 7.5;
+            startY += PDF_LAYOUT_A4.stepY;
           }
 
           doc.line(14, 275, 100, 275);
@@ -890,74 +957,14 @@
       }
     }
 
-    function esconderOverlayBolinhas() {
-      const overlay = document.getElementById('overlay-bolinhas-gabarito');
-      if (overlay) {
-        overlay.innerHTML = '';
-        overlay.classList.add('hidden');
-      }
-      document.getElementById('controles-leitura-marcacoes').classList.add('hidden');
-      pontosAlvoOverlay = [];
-    }
-
-    function exibirBolinhasAlinhamentoNaTela(prova) {
-      const layout = extrairFormatoProva(prova);
-      const overlay = document.getElementById('overlay-bolinhas-gabarito');
-      if (!overlay) return;
-
-      const pontosPdf = calcularCoordenadasPdfNormalizadas(layout);
-      const minNx = Math.min(...pontosPdf.map(p => p.nx));
-      const maxNx = Math.max(...pontosPdf.map(p => p.nx));
-      const minNy = Math.min(...pontosPdf.map(p => p.ny));
-      const maxNy = Math.max(...pontosPdf.map(p => p.ny));
-
-      const spanNx = Math.max(0.05, maxNx - minNx);
-      const spanNy = Math.max(0.05, maxNy - minNy);
-
-      const boxLeft = 0.14;
-      const boxWidth = 0.72;
-      const boxTop = 0.22;
-      const boxHeight = 0.64;
-
-      pontosAlvoOverlay = pontosPdf.map((p) => {
-        const vx = boxLeft + ((p.nx - minNx) / spanNx) * boxWidth;
-        const vy = boxTop + ((p.ny - minNy) / spanNy) * boxHeight;
-        return {
-          questao: p.questao,
-          letra: p.letra,
-          vx,
-          vy
-        };
-      });
-
-      const marcadorClass = layout.formato === 'quadrado'
-        ? 'rounded-sm w-3 h-3'
-        : (layout.formato === 'elipse' ? 'rounded-full w-4 h-2.5' : 'rounded-full w-3 h-3');
-
-      let html = `<div class="absolute border border-dashed border-amber-300/70 rounded" style="left:${(boxLeft * 100).toFixed(1)}%; top:${(boxTop * 100).toFixed(1)}%; width:${(boxWidth * 100).toFixed(1)}%; height:${(boxHeight * 100).toFixed(1)}%;"></div>`;
-
-      const questoesVistas = new Set();
-      pontosAlvoOverlay.forEach((pt) => {
-        if (!questoesVistas.has(pt.questao)) {
-          questoesVistas.add(pt.questao);
-          html += `<span class="absolute text-[9px] font-bold text-amber-200 drop-shadow" style="left:${Math.max(2, (pt.vx * 100) - 4.5).toFixed(1)}%; top:${(pt.vy * 100).toFixed(1)}%; transform:translate(-50%,-50%);">${pt.questao}</span>`;
-        }
-        html += `<span class="absolute border-2 border-amber-300 bg-amber-300/15 ${marcadorClass}" style="left:${(pt.vx * 100).toFixed(1)}%; top:${(pt.vy * 100).toFixed(1)}%; transform:translate(-50%,-50%);"></span>`;
-      });
-
-      overlay.innerHTML = html;
-      overlay.classList.remove('hidden');
-      document.getElementById('controles-leitura-marcacoes').classList.remove('hidden');
-    }
-
     function prepararLeitorCamera() {
       limparTimerRetorno();
-      esconderOverlayBolinhas();
       modoLeitura = 'qrcode';
       codigoQrPendenteVinculo = null;
       provaAtualCorrecao = null;
       respostasLidasTemp = {};
-      document.getElementById('status-leitor-box').innerText = "Aguardando leitura do QR Code do aluno...";
+      ancoragemQrExata = null;
+      document.getElementById('status-leitor-box').innerText = "Aguardando leitura do QR Code do aluno na vertical...";
       document.getElementById('modal-vincular-qr-antigo').classList.add('hidden');
       document.getElementById('modal-confirmacao-aluno').classList.add('hidden');
       document.getElementById('modal-ajuste-respostas').classList.add('hidden');
@@ -966,7 +973,12 @@
     window.ligarCameraLeitor = async function() {
       const video = document.getElementById('video-webcam');
       try {
-        videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        videoStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: "environment",
+            aspectRatio: { ideal: 0.75 }
+          }
+        });
         video.srcObject = videoStream;
         video.play();
         document.getElementById('btn-ligar-camera').classList.add('hidden');
@@ -978,7 +990,6 @@
 
     function pararCamera() {
       limparTimerRetorno();
-      esconderOverlayBolinhas();
       if(videoStream) {
         videoStream.getTracks().forEach(t => t.stop());
         videoStream = null;
@@ -987,8 +998,9 @@
       }
     }
 
-    function abrirModalVinculoQrAntigo(codigoLido) {
+    function abrirModalVinculoQrAntigo(codigoLido, ancora) {
       codigoQrPendenteVinculo = codigoLido;
+      if (ancora) ancoragemQrExata = ancora;
       modoLeitura = 'vinculando';
       document.getElementById('txt-codigo-qr-antigo').innerText = codigoLido;
 
@@ -1003,7 +1015,7 @@
       }
 
       atualizarAlunosVinculoAntigo();
-      document.getElementById('status-leitor-box').innerText = `QR code "${codigoLido}" lido! Selecione a prova e o aluno para vincular.`;
+      document.getElementById('status-leitor-box').innerText = `QR code "${codigoLido}" lido! Selecione a prova e o aluno para vincular e ler.`;
       document.getElementById('modal-vincular-qr-antigo').classList.remove('hidden');
     }
 
@@ -1059,13 +1071,9 @@
       }
 
       provaAtualCorrecao = { ...prova, ...layoutProva };
-      document.getElementById('modal-vincular-qr-antigo').classList.add('hidden');
       alunoDetectadoTemp = infoQr;
-      modoLeitura = 'confirmando';
-      document.getElementById('status-leitor-box').innerText = "Aluno e prova vinculados! Confirme abaixo.";
-      document.getElementById('txt-aluno-confirmado').innerText = `Aluno: ${aluno.nome} (${aluno.turma})`;
-      document.getElementById('txt-prova-confirmada').innerText = `Prova: ${prova.nome} • Formato do PDF: ${layoutProva.colunas} col / ${layoutProva.qts} questões (${layoutProva.opcoes} opções)`;
-      document.getElementById('modal-confirmacao-aluno').classList.remove('hidden');
+      document.getElementById('modal-vincular-qr-antigo').classList.add('hidden');
+      executarLeituraAutomaticaPeloQr();
     };
 
     async function interpretarQrCodeLido(textoQr) {
@@ -1112,11 +1120,97 @@
       return { codigoAntigoNaoRegistrado: limpo };
     }
 
+    function medirEscurecimentoPonto(ctx, w, h, cx, cy, raio) {
+      const x0 = Math.max(0, Math.floor(cx - raio));
+      const y0 = Math.max(0, Math.floor(cy - raio));
+      const x1 = Math.min(w, Math.ceil(cx + raio));
+      const y1 = Math.min(h, Math.ceil(cy + raio));
+      const rw = x1 - x0;
+      const rh = y1 - y0;
+      if (rw <= 0 || rh <= 0) return 0;
+
+      const data = ctx.getImageData(x0, y0, rw, rh).data;
+      let somaEscuro = 0;
+      let cont = 0;
+      for (let i = 0; i < data.length; i += 16) {
+        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        somaEscuro += Math.max(0, 255 - lum);
+        cont++;
+      }
+      return cont > 0 ? somaEscuro / cont : 0;
+    }
+
+    function lerMarcacoesAutomaticamente(prova, ancoraQr) {
+      const respostas = {};
+      const layout = extrairFormatoProva(prova);
+      const qts = layout.qts;
+      const letras = ['A', 'B', 'C', 'D', 'E'].slice(0, layout.opcoes);
+      const video = document.getElementById('video-webcam');
+      const canvas = document.getElementById('canvas-webcam');
+
+      if (video && videoStream && video.readyState >= 2) {
+        const w = video.videoWidth || 480;
+        const h = video.videoHeight || 640;
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(video, 0, 0, w, h);
+
+        const imageData = ctx.getImageData(0, 0, w, h);
+        const codeAtual = jsQR(imageData.data, w, h, { inversionAttempts: "dontInvert" });
+        const ancoraFinal = extrairAncoraExataDoQrCode(codeAtual, w, h) || ancoraQr;
+
+        if (ancoraFinal) {
+          ancoragemQrExata = ancoraFinal;
+          const pontos = calcularCoordenadasNaImagemPelaAncoraQr(layout, ancoraFinal);
+          const raio = Math.max(2.5, (ancoraFinal.size / PDF_LAYOUT_A4.qrSize) * 1.9);
+
+          for (let i = 1; i <= qts; i++) {
+            const ptsQuestao = pontos.filter(p => p.questao === i);
+            let melhorLetra = letras[0];
+            let maiorEscuro = -Infinity;
+
+            ptsQuestao.forEach((pt) => {
+              const escuro = medirEscurecimentoPonto(ctx, w, h, pt.x, pt.y, raio);
+              if (escuro > maiorEscuro) {
+                maiorEscuro = escuro;
+                melhorLetra = pt.letra;
+              }
+            });
+
+            respostas[i] = melhorLetra;
+          }
+          return respostas;
+        }
+      }
+
+      for (let i = 1; i <= qts; i++) {
+        respostas[i] = letras[0];
+      }
+      return respostas;
+    }
+
+    function executarLeituraAutomaticaPeloQr() {
+      limparTimerRetorno();
+      const provaBase = resolverProvaDoVinculo(alunoDetectadoTemp) || provaAtualCorrecao;
+      if(!provaBase) return alert("Prova não encontrada no sistema.");
+      provaAtualCorrecao = { ...provaBase, ...extrairFormatoProva(provaBase) };
+
+      modoLeitura = 'lido';
+      respostasLidasTemp = lerMarcacoesAutomaticamente(provaAtualCorrecao, ancoragemQrExata);
+      document.getElementById('modal-confirmacao-aluno').classList.add('hidden');
+      abrirModalAjusteRespostas();
+    }
+
+    window.confirmarAlunoELerAutomaticamente = function() {
+      executarLeituraAutomaticaPeloQr();
+    };
+
     async function processarFrameCamera() {
       if(!videoStream) return;
       const video = document.getElementById('video-webcam');
       const canvas = document.getElementById('canvas-webcam');
-      const context = canvas.getContext('2d');
+      const context = canvas.getContext('2d', { willReadFrequently: true });
 
       if(video.readyState === video.HAVE_ENOUGH_DATA && modoLeitura === 'qrcode') {
         canvas.height = video.videoHeight;
@@ -1126,9 +1220,14 @@
         const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "dontInvert" });
 
         if(code) {
+          const ancora = extrairAncoraExataDoQrCode(code, canvas.width, canvas.height);
+          if (ancora) {
+            ancoragemQrExata = ancora;
+          }
+
           const parsed = await interpretarQrCodeLido(code.data);
           if(parsed && parsed.codigoAntigoNaoRegistrado) {
-            abrirModalVinculoQrAntigo(parsed.codigoAntigoNaoRegistrado);
+            abrirModalVinculoQrAntigo(parsed.codigoAntigoNaoRegistrado, ancora);
             return;
           }
 
@@ -1156,115 +1255,16 @@
                   gabarito: {}
                 };
 
-            modoLeitura = 'confirmando';
-            document.getElementById('status-leitor-box').innerText = "QR Code lido com sucesso! Confirme abaixo.";
-            document.getElementById('txt-aluno-confirmado').innerText = `Aluno: ${alunoDetectadoTemp.alunoNome} (${alunoDetectadoTemp.turma})`;
-            document.getElementById('txt-prova-confirmada').innerText = `Prova: ${alunoDetectadoTemp.provaNome} • Formato do PDF: ${layoutProva.colunas} col / ${layoutProva.qts} questões (${layoutProva.opcoes} opções)`;
-            document.getElementById('modal-confirmacao-aluno').classList.remove('hidden');
+            // Lê automaticamente usando a posição exata do QR code detectado
+            executarLeituraAutomaticaPeloQr();
             return;
           }
         }
       }
-      if(videoStream) {
+      if(videoStream && modoLeitura === 'qrcode') {
         requestAnimationFrame(processarFrameCamera);
       }
     }
-
-    function medirEscurecimentoPonto(ctx, w, h, cx, cy, raio) {
-      const x0 = Math.max(0, Math.floor(cx - raio));
-      const y0 = Math.max(0, Math.floor(cy - raio));
-      const x1 = Math.min(w, Math.ceil(cx + raio));
-      const y1 = Math.min(h, Math.ceil(cy + raio));
-      const rw = x1 - x0;
-      const rh = y1 - y0;
-      if (rw <= 0 || rh <= 0) return 0;
-
-      const data = ctx.getImageData(x0, y0, rw, rh).data;
-      let somaEscuro = 0;
-      let cont = 0;
-      for (let i = 0; i < data.length; i += 16) {
-        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-        somaEscuro += Math.max(0, 255 - lum);
-        cont++;
-      }
-      return cont > 0 ? somaEscuro / cont : 0;
-    }
-
-    function lerMarcacoesPelasBolinhasNaTela(prova) {
-      const respostas = {};
-      const layout = extrairFormatoProva(prova);
-      const qts = layout.qts;
-      const letras = ['A', 'B', 'C', 'D', 'E'].slice(0, layout.opcoes);
-      const video = document.getElementById('video-webcam');
-      const canvas = document.getElementById('canvas-webcam');
-
-      if (!pontosAlvoOverlay.length) {
-        pontosAlvoOverlay = calcularCoordenadasPdfNormalizadas(layout);
-      }
-
-      if (video && videoStream && video.readyState >= 2) {
-        const w = video.videoWidth || 640;
-        const h = video.videoHeight || 480;
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(video, 0, 0, w, h);
-
-        const raio = Math.max(3, Math.min(w, h) * 0.014);
-
-        for (let i = 1; i <= qts; i++) {
-          const ptsQuestao = pontosAlvoOverlay.filter(p => p.questao === i);
-          let melhorLetra = letras[0];
-          let maiorEscuro = -Infinity;
-
-          ptsQuestao.forEach((pt) => {
-            const cx = pt.vx * w;
-            const cy = pt.vy * h;
-            const escuro = medirEscurecimentoPonto(ctx, w, h, cx, cy, raio);
-            if (escuro > maiorEscuro) {
-              maiorEscuro = escuro;
-              melhorLetra = pt.letra;
-            }
-          });
-
-          respostas[i] = melhorLetra;
-        }
-        return respostas;
-      }
-
-      for (let i = 1; i <= qts; i++) {
-        respostas[i] = letras[0];
-      }
-      return respostas;
-    }
-
-    window.iniciarLeituraRespostasCamera = async function() {
-      limparTimerRetorno();
-      const provaBase = resolverProvaDoVinculo(alunoDetectadoTemp) || provaAtualCorrecao;
-      if(!provaBase) return alert("Prova não encontrada no sistema.");
-      provaAtualCorrecao = { ...provaBase, ...extrairFormatoProva(provaBase) };
-
-      document.getElementById('modal-confirmacao-aluno').classList.add('hidden');
-      document.getElementById('modal-ajuste-respostas').classList.add('hidden');
-
-      if (!videoStream) {
-        await window.ligarCameraLeitor();
-      }
-
-      modoLeitura = 'alinhando_bolinhas';
-      exibirBolinhasAlinhamentoNaTela(provaAtualCorrecao);
-      document.getElementById('status-leitor-box').innerText = `Alinhe a folha de ${alunoDetectadoTemp.alunoNome} (${provaAtualCorrecao.colunas} col / ${provaAtualCorrecao.qts}q) nas bolinhas da tela e clique em "Ler Marcações Agora".`;
-    };
-
-    window.executarLeituraMarcacoesAgora = function() {
-      const provaBase = resolverProvaDoVinculo(alunoDetectadoTemp) || provaAtualCorrecao;
-      if(!provaBase) return alert("Prova não encontrada no sistema.");
-      provaAtualCorrecao = { ...provaBase, ...extrairFormatoProva(provaBase) };
-
-      respostasLidasTemp = lerMarcacoesPelasBolinhasNaTela(provaAtualCorrecao);
-      esconderOverlayBolinhas();
-      abrirModalAjusteRespostas();
-    };
 
     function abrirModalAjusteRespostas() {
       let letras = ['A', 'B', 'C', 'D', 'E'];
@@ -1280,7 +1280,7 @@
         html += `</select></div>`;
       }
       container.innerHTML = html;
-      document.getElementById('status-leitor-box').innerText = "Leitura concluída. Confira ou ajuste o gabarito abaixo:";
+      document.getElementById('status-leitor-box').innerText = `Leitura automática concluída para ${alunoDetectadoTemp.alunoNome}. Confira ou ajuste abaixo:`;
       document.getElementById('modal-ajuste-respostas').classList.remove('hidden');
     }
 
