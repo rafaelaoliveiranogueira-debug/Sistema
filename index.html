@@ -97,6 +97,25 @@
             <input type="text" id="prova-nome" class="w-full border rounded-lg p-2 text-sm" placeholder="Ex: Avaliação Bimestral de Matemática">
           </div>
 
+          <!-- VINCULAR PROVA A UM CONJUNTO DE AVALIAÇÃO GERAL -->
+          <div class="border border-blue-200 bg-blue-50/60 rounded-lg p-3 space-y-2">
+            <label class="flex items-center space-x-2 text-xs font-bold text-blue-900 cursor-pointer">
+              <input type="checkbox" id="prova-faz-parte-avaliacao-geral" onchange="alternarCamposAvaliacaoGeralCriacao()">
+              <span>Esta prova faz parte de um conjunto de Avaliação Geral (média de provas aplicadas separadamente)</span>
+            </label>
+
+            <div id="box-opcoes-avaliacao-geral-criacao" class="hidden space-y-2 pt-1">
+              <div>
+                <label class="block text-[11px] font-medium text-gray-700 mb-1">Escolher Avaliação Geral existente ou criar nova</label>
+                <select id="prova-select-avaliacao-geral" onchange="alternarInputNovaAvaliacaoGeral()" class="w-full border rounded-lg p-2 text-xs bg-white"></select>
+              </div>
+              <div id="box-nova-avaliacao-geral-nome" class="hidden">
+                <label class="block text-[11px] font-medium text-gray-700 mb-1">Nome da Nova Avaliação Geral</label>
+                <input type="text" id="prova-nova-avaliacao-geral-nome" class="w-full border rounded-lg p-2 text-xs bg-white" placeholder="Ex: Avaliação Geral 1º Bimestre">
+              </div>
+            </div>
+          </div>
+
           <div>
             <label class="block text-xs font-medium text-gray-600 mb-1">Turmas que farão a prova</label>
             <div id="checkbox-turmas-container" class="border rounded-lg p-2 space-y-1 max-h-32 overflow-y-auto text-sm"></div>
@@ -151,6 +170,26 @@
           </div>
 
           <button onclick="salvarProvaSistema()" class="w-full bg-blue-900 text-white p-2 rounded-lg text-sm font-semibold">Salvar Prova & Gabarito</button>
+        </div>
+
+        <!-- AGRUPAR PROVAS JÁ CRIADAS EM UMA AVALIAÇÃO GERAL -->
+        <div class="bg-white p-4 rounded-xl shadow space-y-3 border border-indigo-100">
+          <h2 class="text-sm font-bold text-indigo-900">Agrupar Provas Já Criadas em uma Avaliação Geral (Média)</h2>
+          <p class="text-[11px] text-gray-600">Inclua provas já cadastradas anteriormente em um grupo de Avaliação Geral sem alterar suas notas ou configurações individuais.</p>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Nome da Avaliação Geral</label>
+            <input type="text" id="grupo-ag-nome" class="w-full border rounded-lg p-2 text-sm" placeholder="Ex: Avaliação Geral - Parte 1 e Parte 2">
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Selecione as provas que farão parte desta Avaliação Geral:</label>
+            <div id="checkbox-provas-grupo-container" class="border rounded-lg p-2 space-y-1 max-h-36 overflow-y-auto text-xs bg-gray-50"></div>
+          </div>
+
+          <button onclick="salvarGrupoAvaliacaoGeral()" class="w-full bg-indigo-700 hover:bg-indigo-800 text-white p-2 rounded-lg text-sm font-semibold transition">Salvar Grupo de Avaliação Geral</button>
+
+          <div id="lista-grupos-avaliacao-geral" class="space-y-2 pt-2 text-xs"></div>
         </div>
 
         <div class="bg-white p-4 rounded-xl shadow">
@@ -280,7 +319,7 @@
           <h2 class="text-sm font-bold text-blue-900">Planilhas de Notas por Turma (Ordem Alfabética)</h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label class="block text-xs font-medium text-gray-600 mb-1">Selecionar Prova</label>
+              <label class="block text-xs font-medium text-gray-600 mb-1">Selecionar Prova ou Avaliação Geral</label>
               <select id="rel-select-prova" class="w-full border rounded-lg p-2 text-sm" onchange="carregarRelatorioNotas()"></select>
             </div>
             <div>
@@ -289,8 +328,8 @@
             </div>
           </div>
 
-          <div class="flex justify-between items-center pt-2">
-            <span id="rel-header-info" class="text-xs font-semibold text-gray-700">Selecione prova e turma.</span>
+          <div class="flex justify-between items-center pt-2 gap-2 flex-wrap">
+            <span id="rel-header-info" class="text-xs font-semibold text-gray-700">Selecione prova/avaliação geral e turma.</span>
             <button onclick="gerarPdfPlanilhaNotas()" class="bg-emerald-700 text-white text-xs px-3 py-1.5 rounded font-medium">Baixar Planilha PDF com Timbre</button>
           </div>
 
@@ -328,6 +367,7 @@
     window.provasSalvas = [];
     window.resultadosSalvos = [];
     window.mapaQrPersistente = {};
+    window.avaliacoesGeraisSalvas = [];
 
     // Constantes geométricas da folha A4 com 4 marcadores de ancoragem (em mm)
     const ANCHOR_CONFIG = {
@@ -405,6 +445,7 @@
 
       if(aba === 'provas') {
         atualizarSelectsTurmas();
+        atualizarControlesAvaliacaoGeral();
         gerarCamposGabarito();
       }
       if(aba === 'gabaritos') {
@@ -440,12 +481,189 @@
           window.mapaQrPersistente[d.id] = d.data();
         });
 
+        try {
+          const agSnap = await db.collection("avaliacoes_gerais").get();
+          window.avaliacoesGeraisSalvas = [];
+          agSnap.forEach(d => window.avaliacoesGeraisSalvas.push({id: d.id, ...d.data()}));
+        } catch (_) {
+          window.avaliacoesGeraisSalvas = [];
+        }
+
         atualizarSelectsTurmas();
         renderizarGerenciamentoTurmas();
         renderizarGerenciamentoProvas();
+        atualizarControlesAvaliacaoGeral();
         atualizarSelectProvasGabarito();
       } catch(e) { console.error(e); }
     }
+
+    // ==================== AVALIAÇÃO GERAL (MÉDIA DE PROVAS) ====================
+    function obterConjuntosAvaliacaoGeral() {
+      const grupos = new Map();
+
+      // 1) Grupos explícitos salvos em avaliacoes_gerais
+      window.avaliacoesGeraisSalvas.forEach(g => {
+        const nome = (g.nome || '').trim();
+        if (!nome) return;
+        const ids = Array.isArray(g.provasIds) ? [...g.provasIds] : [];
+        grupos.set(nome, {
+          chave: `AG_DOC::${g.id}`,
+          docId: g.id,
+          nome,
+          provasIds: new Set(ids)
+        });
+      });
+
+      // 2) Provas que possuem campo avaliacaoGeralNome definido na criação
+      window.provasSalvas.forEach(p => {
+        const nomeAg = (p.avaliacaoGeralNome || '').trim();
+        if (!nomeAg) return;
+
+        let encontrado = null;
+        for (const val of grupos.values()) {
+          if (val.nome.toLowerCase() === nomeAg.toLowerCase()) {
+            encontrado = val;
+            break;
+          }
+        }
+
+        if (!encontrado) {
+          encontrado = {
+            chave: `AG_NOME::${nomeAg}`,
+            docId: null,
+            nome: nomeAg,
+            provasIds: new Set()
+          };
+          grupos.set(nomeAg, encontrado);
+        }
+        encontrado.provasIds.add(p.id);
+      });
+
+      return Array.from(grupos.values()).map(g => ({
+        chave: g.chave,
+        docId: g.docId,
+        nome: g.nome,
+        provasIds: Array.from(g.provasIds).filter(id => window.provasSalvas.some(p => p.id === id))
+      }));
+    }
+
+    window.alternarCamposAvaliacaoGeralCriacao = function() {
+      const checked = document.getElementById('prova-faz-parte-avaliacao-geral').checked;
+      const box = document.getElementById('box-opcoes-avaliacao-geral-criacao');
+      if (checked) {
+        box.classList.remove('hidden');
+        alternarInputNovaAvaliacaoGeral();
+      } else {
+        box.classList.add('hidden');
+      }
+    };
+
+    window.alternarInputNovaAvaliacaoGeral = function() {
+      const sel = document.getElementById('prova-select-avaliacao-geral');
+      const boxNovo = document.getElementById('box-nova-avaliacao-geral-nome');
+      if (sel && boxNovo) {
+        if (sel.value === '__NOVA__') {
+          boxNovo.classList.remove('hidden');
+        } else {
+          boxNovo.classList.add('hidden');
+        }
+      }
+    };
+
+    function atualizarControlesAvaliacaoGeral() {
+      const selAg = document.getElementById('prova-select-avaliacao-geral');
+      const checkProvasGrupo = document.getElementById('checkbox-provas-grupo-container');
+      const listaGrupos = document.getElementById('lista-grupos-avaliacao-geral');
+      const grupos = obterConjuntosAvaliacaoGeral();
+
+      if (selAg) {
+        const atual = selAg.value;
+        let opts = `<option value="__NOVA__">+ Criar Nova Avaliação Geral...</option>`;
+        grupos.forEach(g => {
+          opts += `<option value="${g.nome}">${g.nome} (${g.provasIds.length} prova(s))</option>`;
+        });
+        selAg.innerHTML = opts;
+        if (atual && Array.from(selAg.options).some(o => o.value === atual)) {
+          selAg.value = atual;
+        }
+        alternarInputNovaAvaliacaoGeral();
+      }
+
+      if (checkProvasGrupo) {
+        if (window.provasSalvas.length === 0) {
+          checkProvasGrupo.innerHTML = `<p class="text-gray-400">Nenhuma prova cadastrada ainda.</p>`;
+        } else {
+          checkProvasGrupo.innerHTML = window.provasSalvas.map(p => `
+            <label class="flex items-center space-x-2 py-0.5 cursor-pointer">
+              <input type="checkbox" name="prova-para-grupo-ag" value="${p.id}">
+              <span><strong>${p.nome}</strong> <span class="text-gray-500">(${p.qts}q • Valor ${p.valor})</span></span>
+            </label>
+          `).join('');
+        }
+      }
+
+      if (listaGrupos) {
+        if (grupos.length === 0) {
+          listaGrupos.innerHTML = `<p class="text-gray-400">Nenhum grupo de Avaliação Geral criado ainda.</p>`;
+        } else {
+          listaGrupos.innerHTML = grupos.map(g => {
+            const nomesProvas = g.provasIds
+              .map(id => {
+                const pr = window.provasSalvas.find(x => x.id === id);
+                return pr ? pr.nome : null;
+              })
+              .filter(Boolean);
+
+            const btnExcluir = g.docId
+              ? `<button onclick="excluirGrupoAvaliacaoGeral('${g.docId}')" class="bg-red-600 text-white px-2 py-1 rounded text-[11px]">Excluir Grupo</button>`
+              : `<span class="text-[10px] text-gray-400">Via cadastro</span>`;
+
+            return `
+              <div class="flex justify-between items-center bg-indigo-50/60 border border-indigo-200 p-2 rounded gap-2">
+                <div class="flex-1">
+                  <div class="font-bold text-indigo-950">${g.nome}</div>
+                  <div class="text-[11px] text-gray-600">Provas na média: ${nomesProvas.length ? nomesProvas.join(' + ') : 'Nenhuma'}</div>
+                </div>
+                ${btnExcluir}
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    window.salvarGrupoAvaliacaoGeral = async function() {
+      const nome = document.getElementById('grupo-ag-nome').value.trim();
+      const marcados = Array.from(document.querySelectorAll('input[name="prova-para-grupo-ag"]:checked')).map(c => c.value);
+
+      if (!nome) return alert("Digite o nome da Avaliação Geral.");
+      if (marcados.length < 2) return alert("Selecione pelo menos 2 provas para compor a média da Avaliação Geral.");
+
+      const existente = window.avaliacoesGeraisSalvas.find(g => (g.nome || '').trim().toLowerCase() === nome.toLowerCase());
+      if (existente) {
+        const uniao = Array.from(new Set([...(existente.provasIds || []), ...marcados]));
+        await db.collection("avaliacoes_gerais").doc(existente.id).update({
+          nome,
+          provasIds: uniao
+        });
+      } else {
+        await db.collection("avaliacoes_gerais").add({
+          nome,
+          provasIds: marcados
+        });
+      }
+
+      document.getElementById('grupo-ag-nome').value = "";
+      document.querySelectorAll('input[name="prova-para-grupo-ag"]:checked').forEach(c => c.checked = false);
+      await carregarDadosDoBanco();
+      alert("Grupo de Avaliação Geral salvo com sucesso!");
+    };
+
+    window.excluirGrupoAvaliacaoGeral = async function(docId) {
+      if (!confirm("Excluir este grupo de Avaliação Geral? As provas e notas individuais não serão apagadas.")) return;
+      await db.collection("avaliacoes_gerais").doc(docId).delete();
+      await carregarDadosDoBanco();
+    };
 
     function atualizarSelectsTurmas() {
       const selAluno = document.getElementById('select-turma-aluno');
@@ -603,6 +821,20 @@
       const formato = document.getElementById('prova-formato').value;
       const colunas = parseInt(document.getElementById('prova-colunas').value);
 
+      const fazParteAg = document.getElementById('prova-faz-parte-avaliacao-geral').checked;
+      let avaliacaoGeralNome = null;
+      if (fazParteAg) {
+        const selAg = document.getElementById('prova-select-avaliacao-geral').value;
+        if (selAg === '__NOVA__') {
+          avaliacaoGeralNome = document.getElementById('prova-nova-avaliacao-geral-nome').value.trim();
+          if (!avaliacaoGeralNome) {
+            return alert("Informe o nome da nova Avaliação Geral ou desmarque a opção.");
+          }
+        } else {
+          avaliacaoGeralNome = selAg;
+        }
+      }
+
       const checkboxes = document.querySelectorAll('input[name="turma-prova"]:checked');
       let turmas = [];
       checkboxes.forEach(c => turmas.push(c.value.trim()));
@@ -615,9 +847,34 @@
         gabarito[i] = el ? el.value : 'A';
       }
 
-      await db.collection("provas").add({nome, turmas, qts, valor, opcoes, formato, colunas, gabarito});
+      const payloadProva = { nome, turmas, qts, valor, opcoes, formato, colunas, gabarito };
+      if (avaliacaoGeralNome) {
+        payloadProva.avaliacaoGeralNome = avaliacaoGeralNome;
+      }
+
+      const refProva = await db.collection("provas").add(payloadProva);
+
+      // Garante que o grupo exista em avaliacoes_gerais para facilitar gerenciamento posterior
+      if (avaliacaoGeralNome) {
+        const existente = window.avaliacoesGeraisSalvas.find(
+          g => (g.nome || '').trim().toLowerCase() === avaliacaoGeralNome.toLowerCase()
+        );
+        if (existente) {
+          const uniao = Array.from(new Set([...(existente.provasIds || []), refProva.id]));
+          await db.collection("avaliacoes_gerais").doc(existente.id).update({ provasIds: uniao });
+        } else {
+          await db.collection("avaliacoes_gerais").add({
+            nome: avaliacaoGeralNome,
+            provasIds: [refProva.id]
+          });
+        }
+      }
+
       alert("Prova cadastrada com sucesso!");
       document.getElementById('prova-nome').value = "";
+      document.getElementById('prova-faz-parte-avaliacao-geral').checked = false;
+      document.getElementById('prova-nova-avaliacao-geral-nome').value = "";
+      alternarCamposAvaliacaoGeralCriacao();
       checkboxes.forEach(c => c.checked = false);
       await carregarDadosDoBanco();
     };
@@ -629,10 +886,17 @@
         container.innerHTML = '<p class="text-gray-400">Nenhuma prova cadastrada.</p>';
         return;
       }
+      const grupos = obterConjuntosAvaliacaoGeral();
       let html = '';
       window.provasSalvas.forEach(p => {
         const salasTxt = Array.isArray(p.turmas) ? p.turmas.join(', ') : '';
-        html += `<div class="flex justify-between items-center bg-gray-50 p-2 rounded border gap-2"><span class="font-medium flex-1"><strong>${p.nome}</strong> (${p.qts}q - Valor: ${p.valor})<br><span class="text-[10px] text-gray-500">Salas: ${salasTxt}</span></span><button onclick="excluirProva('${p.id}')" class="bg-red-600 text-white px-2 py-1 rounded text-xs">Excluir</button></div>`;
+        const gruposDaProva = grupos
+          .filter(g => g.provasIds.includes(p.id))
+          .map(g => g.nome);
+        const tagAg = gruposDaProva.length > 0
+          ? `<br><span class="text-[10px] font-semibold text-indigo-700">Avaliação Geral: ${gruposDaProva.join(', ')}</span>`
+          : '';
+        html += `<div class="flex justify-between items-center bg-gray-50 p-2 rounded border gap-2"><span class="font-medium flex-1"><strong>${p.nome}</strong> (${p.qts}q - Valor: ${p.valor})<br><span class="text-[10px] text-gray-500">Salas: ${salasTxt}</span>${tagAg}</span><button onclick="excluirProva('${p.id}')" class="bg-red-600 text-white px-2 py-1 rounded text-xs">Excluir</button></div>`;
       });
       container.innerHTML = html;
     }
@@ -645,15 +909,12 @@
 
     window.atualizarSelectProvasGabarito = function() {
       const sel = document.getElementById('select-prova-gabaritos');
-      const relSel = document.getElementById('rel-select-prova');
       const valorAtual = sel ? sel.value : '';
 
       if(sel) sel.innerHTML = '<option value="">Selecione a Prova</option>';
-      if(relSel) relSel.innerHTML = '<option value="">Selecione a Prova</option>';
 
       window.provasSalvas.forEach(p => {
         if(sel) sel.innerHTML += `<option value="${p.id}">${p.nome}</option>`;
-        if(relSel) relSel.innerHTML += `<option value="${p.id}">${p.nome}</option>`;
       });
 
       if(sel && valorAtual && window.provasSalvas.some(p => p.id === valorAtual)) {
@@ -662,6 +923,7 @@
         sel.selectedIndex = 1;
       }
       atualizarResumoGabaritosProva();
+      atualizarSelectsRelatorios();
     };
 
     window.atualizarResumoGabaritosProva = function() {
@@ -908,7 +1170,6 @@
       const overlayAncoras = document.getElementById('overlay-ancoras-4-cantos');
 
       if (modo === 'respostas') {
-        // Modo vertical (3:4) com as 4 âncoras na tela para enquadrar a folha inteira
         boxCam.classList.remove('aspect-video', 'max-w-sm');
         boxCam.classList.add('aspect-[3/4]', 'max-w-[320px]');
         laserQr.classList.add('hidden');
@@ -1099,10 +1360,6 @@
       return { codigoAntigoNaoRegistrado: limpo };
     }
 
-    /**
-     * Procura marca escura (âncora impressa) em um quadrante da imagem da câmera
-     * para validar se a folha está enquadrada nos 4 cantos.
-     */
     function detectarAncoraEmRegiao(data, width, height, x0, y0, x1, y1) {
       const startX = Math.max(0, Math.floor(x0 * width));
       const endX = Math.min(width - 1, Math.floor(x1 * width));
@@ -1131,7 +1388,6 @@
 
       if (totalCount === 0 || escuroCount < 8) return null;
       const ratio = escuroCount / totalCount;
-      // Área escura compatível com marcador de canto (nem ruído mínimo nem fundo totalmente preto)
       if (ratio >= 0.03 && ratio <= 0.65) {
         return {
           x: sumX / escuroCount,
@@ -1153,7 +1409,6 @@
         return { alinhado: false, cantos: null };
       }
 
-      // Verifica separação horizontal e vertical mínima para garantir enquadramento da folha inteira
       const larguraDetectada = ((tr.x - tl.x) + (br.x - bl.x)) / 2;
       const alturaDetectada = ((bl.y - tl.y) + (br.y - tr.y)) / 2;
 
@@ -1485,41 +1740,161 @@
       requestAnimationFrame(processarFrameCamera);
     };
 
+    // ==================== PLANILHAS, MÉDIAS E RELATÓRIOS ====================
     window.atualizarSelectsRelatorios = function() {
       const selProva = document.getElementById('rel-select-prova');
       const selTurma = document.getElementById('rel-select-turma');
       if(!selProva || !selTurma) return;
 
-      selProva.innerHTML = '<option value="">Selecione a Prova</option>';
-      selTurma.innerHTML = '<option value="">Selecione a Turma</option>';
+      const provaAnterior = selProva.value;
+      const turmaAnterior = selTurma.value;
 
-      window.provasSalvas.forEach(p => selProva.innerHTML += `<option value="${p.id}">${p.nome}</option>`);
-      window.turmasSalvas.forEach(t => selTurma.innerHTML += `<option value="${t.nome}">${t.nome}</option>`);
-    };
+      const gruposAg = obterConjuntosAvaliacaoGeral();
+      let htmlOpts = '<option value="">Selecione a Prova ou Avaliação Geral</option>';
 
-    window.carregarRelatorioNotas = function() {
-      const idProva = document.getElementById('rel-select-prova').value;
-      const turma = document.getElementById('rel-select-turma').value;
-      const container = document.getElementById('tabela-resultados-container');
-
-      if(!idProva || !turma) {
-        container.innerHTML = `<p class="text-center text-gray-400 py-4 text-xs">Selecione a prova e a turma.</p>`;
-        return;
+      if (gruposAg.length > 0) {
+        htmlOpts += '<optgroup label="Avaliações Gerais (Média de Provas)">';
+        gruposAg.forEach(g => {
+          htmlOpts += `<option value="AG:${encodeURIComponent(g.nome)}">★ Avaliação Geral: ${g.nome}</option>`;
+        });
+        htmlOpts += '</optgroup>';
       }
 
+      htmlOpts += '<optgroup label="Provas Individuais">';
+      window.provasSalvas.forEach(p => {
+        htmlOpts += `<option value="PR:${p.id}">${p.nome}</option>`;
+      });
+      htmlOpts += '</optgroup>';
+
+      selProva.innerHTML = htmlOpts;
+
+      selTurma.innerHTML = '<option value="">Selecione a Turma</option>';
+      window.turmasSalvas.forEach(t => selTurma.innerHTML += `<option value="${t.nome}">${t.nome}</option>`);
+
+      if (provaAnterior && Array.from(selProva.options).some(o => o.value === provaAnterior)) {
+        selProva.value = provaAnterior;
+      }
+      if (turmaAnterior && window.turmasSalvas.some(t => t.nome === turmaAnterior)) {
+        selTurma.value = turmaAnterior;
+      }
+    };
+
+    function obterNotaAlunoNaProva(idProva, alunoObj) {
+      const matches = window.resultadosSalvos.filter(r => {
+        if (r.idProva !== idProva) return false;
+        if (alunoObj.id && r.alunoId === alunoObj.id) return true;
+        return (r.aluno || '').trim().toLowerCase() === (alunoObj.nome || '').trim().toLowerCase();
+      });
+      if (matches.length === 0) return null;
+      const ultimo = matches[matches.length - 1];
+      const num = parseFloat(ultimo.nota);
+      return Number.isNaN(num) ? null : num;
+    }
+
+    function montarDadosRelatorioAtual() {
+      const valSel = document.getElementById('rel-select-prova').value;
+      const turma = document.getElementById('rel-select-turma').value;
+      if (!valSel || !turma) return null;
+
+      const alunosTurma = window.alunosSalvos
+        .filter(a => (a.turma || '').trim() === turma.trim())
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+      if (valSel.startsWith('AG:')) {
+        const nomeAg = decodeURIComponent(valSel.slice(3));
+        const grupo = obterConjuntosAvaliacaoGeral().find(g => g.nome === nomeAg);
+        const provasGrupo = grupo
+          ? grupo.provasIds.map(id => window.provasSalvas.find(p => p.id === id)).filter(Boolean)
+          : [];
+
+        const linhas = alunosTurma.map(al => {
+          const notasPorProva = provasGrupo.map(pr => obterNotaAlunoNaProva(pr.id, al));
+          const validas = notasPorProva.filter(n => n !== null);
+          const mediaFinal = validas.length > 0
+            ? (validas.reduce((acc, v) => acc + v, 0) / validas.length)
+            : null;
+          return {
+            aluno: al.nome,
+            notasPorProva,
+            mediaFinal
+          };
+        });
+
+        return {
+          tipo: 'avaliacao_geral',
+          nomeAvaliacaoGeral: nomeAg,
+          turma,
+          provasGrupo,
+          linhas
+        };
+      }
+
+      const idProva = valSel.startsWith('PR:') ? valSel.slice(3) : valSel;
       const prova = window.provasSalvas.find(p => p.id === idProva);
       const resultadosTurma = window.resultadosSalvos.filter(r => r.idProva === idProva && r.turma === turma);
       resultadosTurma.sort((a,b) => a.aluno.localeCompare(b.aluno, 'pt-BR'));
 
-      document.getElementById('rel-header-info').innerText = `Escola Estadual São Tomaz de Aquino | Turma: ${turma} | Prova: ${prova ? prova.nome : ''}`;
+      return {
+        tipo: 'prova_unica',
+        prova,
+        turma,
+        resultadosTurma
+      };
+    }
 
-      if(resultadosTurma.length === 0) {
+    window.carregarRelatorioNotas = function() {
+      const container = document.getElementById('tabela-resultados-container');
+      const dados = montarDadosRelatorioAtual();
+
+      if(!dados) {
+        document.getElementById('rel-header-info').innerText = "Selecione prova/avaliação geral e turma.";
+        container.innerHTML = `<p class="text-center text-gray-400 py-4 text-xs">Nenhum dado exibido.</p>`;
+        return;
+      }
+
+      if (dados.tipo === 'avaliacao_geral') {
+        document.getElementById('rel-header-info').innerText =
+          `Escola Estadual São Tomaz de Aquino | Turma: ${dados.turma} | Avaliação Geral: ${dados.nomeAvaliacaoGeral}`;
+
+        if (dados.provasGrupo.length === 0) {
+          container.innerHTML = `<p class="text-center text-gray-400 py-4 text-xs">Nenhuma prova vinculada a esta Avaliação Geral.</p>`;
+          return;
+        }
+        if (dados.linhas.length === 0) {
+          container.innerHTML = `<p class="text-center text-gray-400 py-4 text-xs">Nenhum aluno cadastrado nesta turma.</p>`;
+          return;
+        }
+
+        let html = `<table class="w-full text-left text-xs border-collapse"><thead><tr class="bg-gray-100 border-b"><th class="p-2 border">Aluno</th>`;
+        dados.provasGrupo.forEach(pr => {
+          html += `<th class="p-2 border text-center">${pr.nome}</th>`;
+        });
+        html += `<th class="p-2 border text-center bg-blue-900 text-white font-extrabold">Média Final</th></tr></thead><tbody>`;
+
+        dados.linhas.forEach(l => {
+          html += `<tr class="border-b"><td class="p-2 border font-medium">${l.aluno}</td>`;
+          l.notasPorProva.forEach(n => {
+            html += `<td class="p-2 border text-center">${n !== null ? n.toFixed(2) : '-'}</td>`;
+          });
+          const mediaTxt = l.mediaFinal !== null ? l.mediaFinal.toFixed(2) : '-';
+          html += `<td class="p-2 border text-center font-extrabold text-blue-950 bg-blue-50">${mediaTxt}</td></tr>`;
+        });
+
+        html += `</tbody></table>`;
+        container.innerHTML = html;
+        return;
+      }
+
+      document.getElementById('rel-header-info').innerText =
+        `Escola Estadual São Tomaz de Aquino | Turma: ${dados.turma} | Prova: ${dados.prova ? dados.prova.nome : ''}`;
+
+      if(dados.resultadosTurma.length === 0) {
         container.innerHTML = `<p class="text-center text-gray-400 py-4 text-xs">Nenhum resultado corrigido para esta turma ainda.</p>`;
         return;
       }
 
       let html = `<table class="w-full text-left text-xs border-collapse"><thead><tr class="bg-gray-100 border-b"><th class="p-2 border">Aluno</th><th class="p-2 border text-center">Acertos</th><th class="p-2 border text-center">Nota</th></tr></thead><tbody>`;
-      resultadosTurma.forEach(res => {
+      dados.resultadosTurma.forEach(res => {
         html += `<tr class="border-b"><td class="p-2 border font-medium">${res.aluno}</td><td class="p-2 border text-center">${res.acertos}/${res.total}</td><td class="p-2 border text-center font-bold text-blue-900">${res.nota}</td></tr>`;
       });
       html += `</tbody></table>`;
@@ -1527,22 +1902,61 @@
     };
 
     window.gerarPdfPlanilhaNotas = function() {
-      const idProva = document.getElementById('rel-select-prova').value;
-      const turma = document.getElementById('rel-select-turma').value;
-      if(!idProva || !turma) return alert("Selecione prova e turma.");
-
-      const prova = window.provasSalvas.find(p => p.id === idProva);
-      const resultadosTurma = window.resultadosSalvos.filter(r => r.idProva === idProva && r.turma === turma);
-      resultadosTurma.sort((a,b) => a.aluno.localeCompare(b.aluno, 'pt-BR'));
+      const dados = montarDadosRelatorioAtual();
+      if(!dados) return alert("Selecione prova/avaliação geral e turma.");
 
       const { jsPDF } = window.jspdf;
-      const doc = new jsPDF();
+      const doc = new jsPDF({ orientation: dados.tipo === 'avaliacao_geral' && dados.provasGrupo.length > 2 ? 'landscape' : 'portrait' });
+      const pageW = doc.internal.pageSize.getWidth();
 
       doc.setFontSize(12);
       doc.setFont("helvetica", "bold");
       doc.text("Escola Estadual São Tomaz de Aquino", 14, 15);
+
+      if (dados.tipo === 'avaliacao_geral') {
+        doc.setFontSize(10);
+        doc.text(`Turma: ${dados.turma} | Avaliação Geral (Média): ${dados.nomeAvaliacaoGeral}`, 14, 23);
+        doc.line(14, 27, pageW - 14, 27);
+
+        let y = 35;
+        const colAlunoX = 14;
+        const colMediaX = pageW - 34;
+        const areaProvasW = colMediaX - 95;
+        const qtdProvas = Math.max(1, dados.provasGrupo.length);
+        const passoProvaX = areaProvasW / qtdProvas;
+
+        doc.text("Aluno", colAlunoX, y);
+        dados.provasGrupo.forEach((pr, idx) => {
+          const cx = 92 + idx * passoProvaX;
+          const rotulo = pr.nome.length > 14 ? pr.nome.slice(0, 13) + '…' : pr.nome;
+          doc.text(rotulo, cx, y);
+        });
+        doc.setFont("helvetica", "bold");
+        doc.text("Média Final", colMediaX, y);
+        doc.line(14, y + 2, pageW - 14, y + 2);
+
+        y += 8;
+        doc.setFont("helvetica", "normal");
+        dados.linhas.forEach(l => {
+          const nomeCurto = l.aluno.length > 34 ? l.aluno.slice(0, 33) + '…' : l.aluno;
+          doc.text(nomeCurto, colAlunoX, y);
+          l.notasPorProva.forEach((n, idx) => {
+            const cx = 92 + idx * passoProvaX;
+            doc.text(n !== null ? n.toFixed(2) : '-', cx, y);
+          });
+          doc.setFont("helvetica", "bold");
+          doc.text(l.mediaFinal !== null ? l.mediaFinal.toFixed(2) : '-', colMediaX, y);
+          doc.setFont("helvetica", "normal");
+          y += 7;
+        });
+
+        const nomeLimpo = (dados.nomeAvaliacaoGeral || 'avaliacao_geral').replace(/[^\w\-]+/g, '_');
+        acionarDownloadPdfBlob(doc, `planilha-media-${dados.turma}-${nomeLimpo}.pdf`);
+        return;
+      }
+
       doc.setFontSize(10);
-      doc.text(`Turma: ${turma} | Avaliação: ${prova.nome}`, 14, 23);
+      doc.text(`Turma: ${dados.turma} | Avaliação: ${dados.prova.nome}`, 14, 23);
       doc.line(14, 27, 196, 27);
 
       let y = 35;
@@ -1553,15 +1967,15 @@
 
       y += 8;
       doc.setFont("helvetica", "normal");
-      resultadosTurma.forEach(res => {
+      dados.resultadosTurma.forEach(res => {
         doc.text(res.aluno, 14, y);
         doc.text(`${res.acertos}/${res.total}`, 130, y);
         doc.text(`${res.nota}`, 170, y);
         y += 7;
       });
 
-      const nomeLimpo = (prova.nome || 'prova').replace(/[^\w\-]+/g, '_');
-      acionarDownloadPdfBlob(doc, `planilha-${turma}-${nomeLimpo}.pdf`);
+      const nomeLimpo = (dados.prova.nome || 'prova').replace(/[^\w\-]+/g, '_');
+      acionarDownloadPdfBlob(doc, `planilha-${dados.turma}-${nomeLimpo}.pdf`);
     };
   </script>
 </body>
